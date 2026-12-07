@@ -24,14 +24,21 @@ function telrhin_preprocess_field(&$variables) {
  * Implements hook_preprocess_node().
  *
  * Blog posts (current "siteblog" and older "blog" types) show only the date,
- * as "Posted November 11, 2026", with no author name or picture. Spacing below the line
- * is in css/style.css.
+ * as "Posted November 11, 2026", with no author name or picture. If the post
+ * was last saved on a later day, "(updated December 7, 2026)" follows in a
+ * smaller span.updated. Styles are in css/style.css.
  */
 function telrhin_preprocess_node(&$variables) {
   if (in_array($variables['type'], array('siteblog', 'blog'), TRUE)) {
-    $variables['submitted'] = t('Posted @date', array(
-      '@date' => format_date($variables['created'], 'custom', 'F j, Y'),
-    ));
+    $posted = format_date($variables['created'], 'custom', 'F j, Y');
+    $variables['submitted'] = t('Posted @date', array('@date' => $posted));
+    $changed = isset($variables['node']->changed) ? $variables['node']->changed : 0;
+    if ($changed > $variables['created']) {
+      $updated = format_date($changed, 'custom', 'F j, Y');
+      if ($updated !== $posted) {
+        $variables['submitted'] .= ' <span class="updated">' . t('(updated @date)', array('@date' => $updated)) . '</span>';
+      }
+    }
     // The template prints the author picture in the same line; drop it too.
     $variables['user_picture'] = '';
   }

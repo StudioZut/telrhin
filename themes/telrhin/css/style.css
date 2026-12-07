@@ -61,6 +61,12 @@ td, th { padding: .5em; }
   margin-bottom: 10px;
 }
 
+/* "(updated ...)" after the posted date: 80% of the posted text size */
+.node-siteblog .submitted .updated,
+.node-blog .submitted .updated {
+  font-size: 80%;
+}
+
 /* hide taxonomy block under posts */
 .field-name-taxonomy-vocabulary-1.field-type-taxonomy-term-reference.field-label-above {
   display: none;
