@@ -24,6 +24,13 @@ Both connection functions live in `telrhin_functions.module` and pull credential
 
 - `maps/lowlands.php` — interactive Lowlands map at `https://telrhin.com/maps/lowlands.php`, deployed to `web/maps/` on the live site (outside Drupal's page system; `web/maps` is in Composer's `preserve-paths`). Bootstraps Drupal only to use `getzutdb()` and the output filters; never hard-code DB credentials here. Markers for encyclopedia entries of type 6 (settlement) and 8 (geographic) that have `MapGrid`/`MapGrid_Sub`; the map image is `downloads/lowlands_map.jpg`.
 
+## Canonical host and redirects
+
+The canonical URL is **`https://telrhin.com`** (no `www`). Use it for every absolute URL: the canonical/shortlink/`og:url` tags already do, as do `llms.txt` (in this repo, deployed to the live docroot `web/llms.txt`) and the XML sitemap (the `xmlsitemap_base_url` variable is set to `https://telrhin.com`).
+- The homepage is `<front>` (node 1, `site_frontpage` = `node/1`) and has no URL alias. Its old alias `/main` was removed in Dec 2026: menu links point at `<front>`, and block visibility lists use `<front>`, never `main`. A block "Pages" list that names a path alias stops matching if the alias is removed.
+- Redirects are done in Cloudflare, not Apache or Drupal (the Redirect module isn't enabled). Cloudflare **Always Use HTTPS** sends `http://` to `https://`. One Single Redirect (Redirect Rules) sends `https://www.*` to `https://${1}` (301, keeps path and query string). Another sends `/main` and `/main/` on both hosts to `https://telrhin.com/` (301). These all run before the challenge-all WAF rule. The origin itself still serves `www.telrhin.com` and plain HTTP if reached directly.
+- After changing the sitemap settings, rebuild it with `sudo -u www-data drush xmlsitemap-regenerate`: its files belong to `www-data`, and as `ubuntu` it fails with permission errors.
+
 ## Site icons
 
 `favicon.ico` (16/32/48 px), `apple-touch-icon.png` (+ `apple-touch-icon-precomposed.png`, 180 px) and `favicons/` (`favicon-32x32.png`, `icon-192.png`, `icon-512.png`) are deployed to the live docroot (`web/`). They're built from a square crop of the dragon head in `sites/default/files/telrhin-logo-2024.png` (1114×728) on the logo's cream background `#F6F3EA`, as 64-colour PNGs. `telrhin_preprocess_html()` adds the PNG/apple-touch links; the theme's "Shortcut icon" setting points at `favicon.ico`. These paths are in Composer's `preserve-paths` so core updates don't delete them, and Cloudflare has (or should have) a Skip rule for them so background icon fetchers aren't challenged. Don't use `/icons/` for site files: Apache's default `alias.conf` maps it to `/usr/share/apache2/icons/`.
