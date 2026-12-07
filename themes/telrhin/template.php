@@ -25,18 +25,25 @@ function telrhin_preprocess_field(&$variables) {
  *
  * Blog posts (current "siteblog" and older "blog" types) show only the date,
  * as "Posted November 11, 2026", with no author name or picture. If the post
- * was last saved on a later day, "(updated December 7, 2026)" follows in a
- * smaller span.updated. Styles are in css/style.css.
+ * was last saved more than 7 days (calendar days, site time zone) after it was
+ * posted, "(updated December 7, 2026)" follows in a smaller span.updated, so
+ * the small fixes made in the first week don't show. Styles are in
+ * css/style.css.
  */
 function telrhin_preprocess_node(&$variables) {
   if (in_array($variables['type'], array('siteblog', 'blog'), TRUE)) {
-    $posted = format_date($variables['created'], 'custom', 'F j, Y');
-    $variables['submitted'] = t('Posted @date', array('@date' => $posted));
+    $variables['submitted'] = t('Posted @date', array(
+      '@date' => format_date($variables['created'], 'custom', 'F j, Y'),
+    ));
     $changed = isset($variables['node']->changed) ? $variables['node']->changed : 0;
     if ($changed > $variables['created']) {
-      $updated = format_date($changed, 'custom', 'F j, Y');
-      if ($updated !== $posted) {
-        $variables['submitted'] .= ' <span class="updated">' . t('(updated @date)', array('@date' => $updated)) . '</span>';
+      // Compare dates as shown on the site, not raw seconds.
+      $posted_day = date_create(format_date($variables['created'], 'custom', 'Y-m-d'));
+      $updated_day = date_create(format_date($changed, 'custom', 'Y-m-d'));
+      if ($posted_day->diff($updated_day)->days > 7) {
+        $variables['submitted'] .= ' <span class="updated">' . t('(updated @date)', array(
+          '@date' => format_date($changed, 'custom', 'F j, Y'),
+        )) . '</span>';
       }
     }
     // The template prints the author picture in the same line; drop it too.
