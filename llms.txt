@@ -40,7 +40,6 @@ The site documents over 40 years of home-grown campaign material (the city-state
 - [Kobolds](https://telrhin.com/blog/kobolds): Unique biological and cultural reworkings of kobolds in Telrhin.
 - [Homunculi: Some Thoughts](https://telrhin.com/blog/homunculi): Reworking the homunculus from the D&D familiar toward Paracelsus' alchemical, prophetic jar-spirit, and how it might fit Telrhin's cosmology.
 - [De-Elfing the Fantasy World](https://telrhin.com/blog/de-elfing-the-fantasy-world): World-design notes on subverting standard Tolkien fantasy tropes for elves and humanoids.
-- [Indago](https://telrhin.com/blog/indago): The conceptual philosophy of exploration and discovery underpinning the world.
 - [What's Fashion if not a Codpiece](https://telrhin.com/blog/whats-fashion-if-not-a-codpiece): Cultural dress, aesthetic styles, and social signaling in mortal cities.
 
 ## Campaigns, Actual Play & History
@@ -57,7 +56,6 @@ The site documents over 40 years of home-grown campaign material (the city-state
 - [Tavern Tales](https://telrhin.com/blog/tavern-tales): Anecdotes, roleplaying encounters, and rumors collected from campaign taverns.
 - [Rope Bridge, Frying Pan](https://telrhin.com/blog/rope-bridge-frying-pan): Play report detailing chaotic tactical mishaps during a dungeon run.
 - [Rahman Campaign Continues Afoot](https://telrhin.com/blog/rahman-campaign-continues-afoot): Play session notes from the ongoing Rahman anti-hero campaign.
-- [Midsummer](https://telrhin.com/blog/midsummer): Seasonal session log recapping summer gaming arcs.
 - [Re-designing an FRPG World](https://telrhin.com/blog/re-designing-an-frpg-world): Structural reflections on overhauling an existing game world for modern play.
 
 ## Game Systems & House Rules
@@ -68,7 +66,6 @@ The site documents over 40 years of home-grown campaign material (the city-state
 - [Arduin Crit Table](https://telrhin.com/blog/arduin-crit-table): Adapted Arduin critical hit mechanics integrated into combat resolution.
 - [Horrifying Diseases: Unnatural Miseries & Agues](https://telrhin.com/blog/horrifying-diseases): Magical and divine diseases (some drawn from the Arduin Grimoire) with herbal treatments and cures, plus the great historical plagues of Telrhin.
 - [13th Age: Factions and Icons in Telrhin](https://telrhin.com/blog/factions-and-icons): Applying 13th Age Icon Relationships and Faction Backgrounds to a sample Telrhin character.
-- [Fat Dragon](https://telrhin.com/blog/fat-dragon): Narrative-driven, rules-light house rules designed for story-first campaigns.
 - [Stabmaster](https://telrhin.com/blog/stabmaster-8): OSR-adjacent, high-lethality combat rule system.
 
 ## Optional
