@@ -86,7 +86,7 @@ drupal_add_http_header('Content-Type', 'text/html; charset=utf-8');
 <head>
   <title>Map of the Lowlands</title>
   <meta charset="utf-8">
-  <link rel="shortcut icon" href="https://www.telrhin.com/sites/default/files/telrhin_favicon_32.ico" type="image/vnd.microsoft.icon" />
+  <link rel="shortcut icon" href="https://telrhin.com/sites/default/files/telrhin_favicon_32.ico" type="image/vnd.microsoft.icon" />
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
 
 <script>
@@ -171,7 +171,7 @@ foreach ($places as $id => $place) {
 </head>
 <body>
 
-<div id='topnav'><a href='https://www.telrhin.com'>Back to Main Site</a></div>
+<div id='topnav'><a href='https://telrhin.com'>Back to Main Site</a></div>
 <div id='themap'>
 <img id='map-image' src='/downloads/lowlands_map.jpg' alt='Map of the Lowlands'>
 <?php
@@ -182,7 +182,7 @@ foreach ($places as $id => $place) {
   echo "
       <div id='s" . $id . "' class='" . $place['class'] . "'>
       <span class='place-title'>" . $place['name'] . "</span>
-        <div id='s" . $id . "-text' class='expand hide settlement-text'><em>" . $place['name'] . "</em><br>" . $place['description'] . "<br>[ <a href='https://www.telrhin.com/encyc/view?encycid=" . $id . "' target='_blank' rel='noopener'>encyclopaedia entry</a> ]</div>
+        <div id='s" . $id . "-text' class='expand hide settlement-text'><em>" . $place['name'] . "</em><br>" . $place['description'] . "<br>[ <a href='https://telrhin.com/encyc/view?encycid=" . $id . "' target='_blank' rel='noopener'>encyclopaedia entry</a> ]</div>
       </div>";
 }
 ?>
