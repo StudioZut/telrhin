@@ -176,6 +176,27 @@ function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance
 }
 
 /**
+ * Implements hook_html_head_alter().
+ *
+ * Advertise only the blog feed. Core adds its own RSS autodiscovery links on
+ * taxonomy term pages (such as /blog), the Blog module's per-user pages and
+ * /node. Readers often offer the first feed they find, and those core feeds
+ * lack the blog feed's thumbnails and fixes. The theme's html.tpl.php links
+ * https://telrhin.com/blogposts.xml on every page, so remove the rest. The
+ * core feed URLs keep working for anyone already subscribed.
+ */
+function telrhin_functions_html_head_alter(&$head_elements) {
+  foreach ($head_elements as $key => $element) {
+    if (isset($element['#tag']) && $element['#tag'] === 'link'
+      && isset($element['#attributes']['rel'], $element['#attributes']['type'])
+      && $element['#attributes']['rel'] === 'alternate'
+      && $element['#attributes']['type'] === 'application/rss+xml') {
+      unset($head_elements[$key]);
+    }
+  }
+}
+
+/**
  * Implements hook_views_rss_namespaces().
  */
 function telrhin_functions_views_rss_namespaces() {
