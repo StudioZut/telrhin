@@ -76,22 +76,99 @@ function myTruncate($string, $limit, $break=" ", $pad="...") {
 }
 
 /**
+ * Implements hook_image_default_styles().
+ *
+ * share_1200: scales uploaded share images down to at most 1200 px for
+ * og:image and the feed thumbnail (no upscaling).
+ */
+function telrhin_functions_image_default_styles() {
+  $styles['share_1200'] = array(
+    'label' => 'Share image (max 1200 px)',
+    'effects' => array(
+      array(
+        'name' => 'image_scale',
+        'data' => array('width' => 1200, 'height' => 1200, 'upscale' => 0),
+        'weight' => 0,
+      ),
+    ),
+  );
+  return $styles;
+}
+
+/**
+ * Returns the share image for a blog post: array('url' => ..., 'alt' => ...).
+ *
+ * Used for og:image and for the RSS feed thumbnail, so both always agree.
+ * Order: the post's own og:image Metatag override, its Rep Image URL field,
+ * its uploaded Rep Image (through the share_1200 style), then the site logo
+ * (the telrhin_og_fallback_image variable).
+ */
+function telrhin_functions_share_image($node) {
+  $nid = isset($node->nid) ? $node->nid : 0;
+  $cache = &drupal_static(__FUNCTION__, array());
+  if ($nid && isset($cache[$nid])) {
+    return $cache[$nid];
+  }
+  $image = NULL;
+  // Only read fields from a real node: field_get_items() throws on an object
+  // without a bundle (the empty object passed for non-node pages).
+  $is_node = !empty($node->nid) && !empty($node->type);
+  if ($is_node && !empty($node->metatags)) {
+    foreach ($node->metatags as $tags) {
+      if (!empty($tags['og:image']['value']) && strpos($tags['og:image']['value'], '[') === FALSE) {
+        $alt = !empty($tags['og:image:alt']['value']) ? $tags['og:image:alt']['value'] : '';
+        $image = array('url' => $tags['og:image']['value'], 'alt' => $alt);
+        break;
+      }
+    }
+  }
+  if (!$image && $is_node && ($items = field_get_items('node', $node, 'field_rep_image_url')) && trim($items[0]['value']) !== '') {
+    $image = array('url' => trim($items[0]['value']), 'alt' => '');
+  }
+  if (!$image && $is_node && ($items = field_get_items('node', $node, 'field_rep_image')) && !empty($items[0]['uri'])) {
+    $url = image_style_load('share_1200') ? image_style_url('share_1200', $items[0]['uri']) : file_create_url($items[0]['uri']);
+    $image = array('url' => $url, 'alt' => isset($items[0]['alt']) ? $items[0]['alt'] : '');
+  }
+  if (!$image) {
+    $image = array(
+      'url' => variable_get('telrhin_og_fallback_image', 'https://telrhin.com/sites/default/files/telrhin-logo-2024.png'),
+      'alt' => 'The World of Telrhin logo',
+    );
+  }
+  if ($nid) {
+    $cache[$nid] = $image;
+  }
+  return $image;
+}
+
+/**
  * Implements hook_metatag_metatags_view_alter().
  *
- * Blog posts (siteblog) take og:image from the Rep Image URL field. When a
- * post has none, the token is empty and Metatag prints no og:image, so social
- * sites show no preview image. Fall back to the site logo in that case.
- * The URL can be overridden with the telrhin_og_fallback_image variable.
+ * Every page gets an og:image, so shared links always show a picture. Pages
+ * whose og:image comes out empty use telrhin_functions_share_image(): for blog
+ * posts (siteblog) their uploaded Rep Image, else the site logo; for any other
+ * page (homepage, other content types, taxonomy pages such as /blog), the
+ * site logo.
  */
 function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance, array $options) {
-  if ($instance !== 'node:siteblog' || !empty($output['og:image'])) {
+  if (!empty($output['og:image'])) {
     return;
   }
-  $fallback = array(
-    'og:image' => variable_get('telrhin_og_fallback_image', 'https://telrhin.com/sites/default/files/telrhin-logo-2024.png'),
-    'og:image:alt' => 'The World of Telrhin logo',
-  );
-  foreach ($fallback as $tag => $value) {
+  $node = new stdClass();
+  if ($instance === 'node:siteblog') {
+    if (isset($options['entity']) && !empty($options['entity']->nid)) {
+      $node = $options['entity'];
+    }
+    elseif (isset($options['token data']['node'])) {
+      $node = $options['token data']['node'];
+    }
+  }
+  $image = telrhin_functions_share_image($node);
+  $tags = array('og:image' => $image['url']);
+  if ($image['alt'] !== '') {
+    $tags['og:image:alt'] = $image['alt'];
+  }
+  foreach ($tags as $tag => $value) {
     if (empty($output[$tag]) && ($meta = metatag_get_instance($tag, array('value' => $value)))) {
       $output[$tag] = $meta->getElement($options);
     }
@@ -147,23 +224,36 @@ function telrhin_functions_views_rss_preprocess_media_content(&$variables) {
 /**
  * Implements hook_preprocess_views_view_field().
  *
- * In the rss_feeds View (/blogposts.xml) each item's thumbnail goes in
- * <media:content>, from the hidden field_rep_image_url field (the site logo
- * when empty). Feed readers show that thumbnail above the item, so remove the
- * same image from the description (field body_1) to avoid showing it twice.
- * Also make root-relative src/href paths absolute, since not every feed reader
- * resolves them against xml:base.
+ * In the rss_feeds View (/blogposts.xml), the hidden field_rep_image_url field
+ * feeds <media:content>, the item thumbnail. Replace its output with
+ * telrhin_functions_share_image(), so the feed uses the same image as the
+ * post's og:image. Then remove that image from the item description (field
+ * body_1), so readers that show the thumbnail don't show it twice, and make
+ * root-relative src/href paths absolute, since not every feed reader resolves
+ * them against xml:base.
  */
 function telrhin_functions_preprocess_views_view_field(&$vars) {
   $view = $vars['view'];
-  if ($view->name !== 'rss_feeds' || $vars['field']->options['id'] !== 'body_1') {
+  if ($view->name !== 'rss_feeds') {
+    return;
+  }
+  $id = $vars['field']->options['id'];
+  if ($id === 'field_rep_image_url' && !empty($vars['row']->nid) && ($node = node_load($vars['row']->nid))) {
+    $image = telrhin_functions_share_image($node);
+    $vars['output'] = check_plain($image['url']);
+    // Fields render row by row; body_1 (below) reads this for the same row.
+    $vars['field']->last_render = $vars['output'];
+    return;
+  }
+  if ($id !== 'body_1') {
     return;
   }
   $output = $vars['output'];
-  // Fields render row by row, so this holds the current row's thumbnail URL.
   if (isset($view->field['field_rep_image_url']->last_render)) {
     $thumb = trim(strip_tags(decode_entities($view->field['field_rep_image_url']->last_render)));
     $path = preg_replace('#^https?://(www\.)?telrhin\.com#', '', $thumb);
+    // Image style URLs: also match the original file, e.g. styles/x/public/a.jpg -> a.jpg.
+    $path = preg_replace('#^(/sites/default/files/)styles/[^/]+/public/([^?]+)(\?.*)?$#', '$1$2', $path);
     if ($path !== '' && $path[0] === '/') {
       $src = '(?:https?://(?:www\.)?telrhin\.com)?' . preg_quote(check_plain($path), '#');
       $output = preg_replace('#<img\b[^>]*\bsrc="' . $src . '"[^>]*>#i', '', $output);
