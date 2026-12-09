@@ -87,7 +87,7 @@ function isDarkMode() {
 if (isDarkMode()) {
   // commenting out for now -- but this works      
   // const image = document.querySelector('.logo img');
-  //image.src = 'https://www.telrhin.com/sites/default/files/telrhin-logo-2024-dark.png';
+  //image.src = 'https://telrhin.com/sites/default/files/telrhin-logo-2024-dark.png';
   console.log("Dark mode is detected");
 } else {
   console.log("Dark mode is not detected");
