@@ -97,3 +97,79 @@ function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance
     }
   }
 }
+
+/**
+ * Implements hook_views_rss_namespaces().
+ */
+function telrhin_functions_views_rss_namespaces() {
+  $namespaces['media'] = array(
+    'prefix' => 'xmlns',
+    'uri' => 'http://search.yahoo.com/mrss/',
+  );
+  return $namespaces;
+}
+
+/**
+ * Implements hook_views_rss_item_elements().
+ *
+ * Adds a Media RSS <media:content> element, the dedicated place feed readers
+ * (Feedly, Inoreader, rss.app...) look for an item's thumbnail. Map it in the
+ * View to a field whose output is an absolute image URL.
+ */
+function telrhin_functions_views_rss_item_elements() {
+  $elements['media:content'] = array(
+    'description' => t('Item thumbnail as a Media RSS image. Map to a field that outputs an absolute image URL.'),
+    'preprocess functions' => array('telrhin_functions_views_rss_preprocess_media_content'),
+    'help' => 'https://www.rssboard.org/media-rss#media-content',
+  );
+  return $elements;
+}
+
+/**
+ * Views RSS preprocess: turn the mapped URL into <media:content url="..." />.
+ */
+function telrhin_functions_views_rss_preprocess_media_content(&$variables) {
+  foreach ($variables['elements'] as $delta => $element) {
+    $url = trim(strip_tags((string) $element['value']));
+    if (!preg_match('#^https?://#', $url)) {
+      unset($variables['elements'][$delta]);
+      continue;
+    }
+    $attributes = array('url' => $url, 'medium' => 'image');
+    $type = file_get_mimetype(parse_url($url, PHP_URL_PATH));
+    if (strpos($type, 'image/') === 0) {
+      $attributes['type'] = $type;
+    }
+    $variables['elements'][$delta] = array('key' => 'media:content', 'attributes' => $attributes);
+  }
+}
+
+/**
+ * Implements hook_preprocess_views_view_field().
+ *
+ * In the rss_feeds View (/blogposts.xml) each item's thumbnail goes in
+ * <media:content>, from the hidden field_rep_image_url field (the site logo
+ * when empty). Feed readers show that thumbnail above the item, so remove the
+ * same image from the description (field body_1) to avoid showing it twice.
+ * Also make root-relative src/href paths absolute, since not every feed reader
+ * resolves them against xml:base.
+ */
+function telrhin_functions_preprocess_views_view_field(&$vars) {
+  $view = $vars['view'];
+  if ($view->name !== 'rss_feeds' || $vars['field']->options['id'] !== 'body_1') {
+    return;
+  }
+  $output = $vars['output'];
+  // Fields render row by row, so this holds the current row's thumbnail URL.
+  if (isset($view->field['field_rep_image_url']->last_render)) {
+    $thumb = trim(strip_tags(decode_entities($view->field['field_rep_image_url']->last_render)));
+    $path = preg_replace('#^https?://(www\.)?telrhin\.com#', '', $thumb);
+    if ($path !== '' && $path[0] === '/') {
+      $src = '(?:https?://(?:www\.)?telrhin\.com)?' . preg_quote(check_plain($path), '#');
+      $output = preg_replace('#<img\b[^>]*\bsrc="' . $src . '"[^>]*>#i', '', $output);
+      // Drop paragraphs left empty by that.
+      $output = preg_replace('#<p\b[^>]*>(?:\s|&nbsp;|<br\s*/?>)*</p>\s*#i', '', $output);
+    }
+  }
+  $vars['output'] = preg_replace('#\b(src|href)="/(?!/)#', '$1="' . $GLOBALS['base_url'] . '/', $output);
+}
