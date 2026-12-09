@@ -110,7 +110,10 @@ function telrhin_functions_share_image($node) {
     return $cache[$nid];
   }
   $image = NULL;
-  if (!empty($node->metatags)) {
+  // Only read fields from a real node: field_get_items() throws on an object
+  // without a bundle (the empty object passed for non-node pages).
+  $is_node = !empty($node->nid) && !empty($node->type);
+  if ($is_node && !empty($node->metatags)) {
     foreach ($node->metatags as $tags) {
       if (!empty($tags['og:image']['value']) && strpos($tags['og:image']['value'], '[') === FALSE) {
         $alt = !empty($tags['og:image:alt']['value']) ? $tags['og:image:alt']['value'] : '';
@@ -119,10 +122,10 @@ function telrhin_functions_share_image($node) {
       }
     }
   }
-  if (!$image && ($items = field_get_items('node', $node, 'field_rep_image_url')) && trim($items[0]['value']) !== '') {
+  if (!$image && $is_node && ($items = field_get_items('node', $node, 'field_rep_image_url')) && trim($items[0]['value']) !== '') {
     $image = array('url' => trim($items[0]['value']), 'alt' => '');
   }
-  if (!$image && ($items = field_get_items('node', $node, 'field_rep_image')) && !empty($items[0]['uri'])) {
+  if (!$image && $is_node && ($items = field_get_items('node', $node, 'field_rep_image')) && !empty($items[0]['uri'])) {
     $url = image_style_load('share_1200') ? image_style_url('share_1200', $items[0]['uri']) : file_create_url($items[0]['uri']);
     $image = array('url' => $url, 'alt' => isset($items[0]['alt']) ? $items[0]['alt'] : '');
   }
@@ -141,22 +144,26 @@ function telrhin_functions_share_image($node) {
 /**
  * Implements hook_metatag_metatags_view_alter().
  *
- * Blog posts (siteblog) take og:image from their override or the Rep Image URL
- * field. When that comes out empty, use telrhin_functions_share_image(): the
- * uploaded Rep Image, else the site logo, so social sites always get an image.
+ * Every page gets an og:image, so shared links always show a picture. Pages
+ * whose og:image comes out empty use telrhin_functions_share_image(): for blog
+ * posts (siteblog) their uploaded Rep Image, else the site logo; for any other
+ * page (homepage, other content types, taxonomy pages such as /blog), the
+ * site logo.
  */
 function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance, array $options) {
-  if ($instance !== 'node:siteblog' || !empty($output['og:image'])) {
+  if (!empty($output['og:image'])) {
     return;
   }
-  $node = NULL;
-  if (isset($options['entity']) && !empty($options['entity']->nid)) {
-    $node = $options['entity'];
+  $node = new stdClass();
+  if ($instance === 'node:siteblog') {
+    if (isset($options['entity']) && !empty($options['entity']->nid)) {
+      $node = $options['entity'];
+    }
+    elseif (isset($options['token data']['node'])) {
+      $node = $options['token data']['node'];
+    }
   }
-  elseif (isset($options['token data']['node'])) {
-    $node = $options['token data']['node'];
-  }
-  $image = $node ? telrhin_functions_share_image($node) : telrhin_functions_share_image(new stdClass());
+  $image = telrhin_functions_share_image($node);
   $tags = array('og:image' => $image['url']);
   if ($image['alt'] !== '') {
     $tags['og:image:alt'] = $image['alt'];
