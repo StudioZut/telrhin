@@ -97,3 +97,27 @@ function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance
     }
   }
 }
+
+/**
+ * Implements hook_preprocess_views_view_field().
+ *
+ * The rss_feeds View (/blogposts.xml) rewrites each item's description
+ * (field body_1) to start with the post's Rep Image URL, or the site logo, as
+ * <p><img src="..." alt="" /></p>, so feed readers have a thumbnail. When the
+ * summary already shows that same image, drop the added copy so it doesn't
+ * appear twice. Also make root-relative src/href paths absolute, since not
+ * every feed reader resolves them against xml:base.
+ */
+function telrhin_functions_preprocess_views_view_field(&$vars) {
+  if ($vars['view']->name !== 'rss_feeds' || $vars['field']->options['id'] !== 'body_1') {
+    return;
+  }
+  if (preg_match('#^<p><img src="([^"]+)" alt="" /></p>#', $vars['output'], $m)) {
+    $rest = substr($vars['output'], strlen($m[0]));
+    $path = preg_replace('#^https?://telrhin\.com#', '', $m[1]);
+    if (strpos($rest, 'src="' . $m[1] . '"') !== FALSE || strpos($rest, 'src="' . $path . '"') !== FALSE) {
+      $vars['output'] = $rest;
+    }
+  }
+  $vars['output'] = preg_replace('#\b(src|href)="/(?!/)#', '$1="' . $GLOBALS['base_url'] . '/', $vars['output']);
+}
