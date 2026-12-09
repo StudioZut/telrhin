@@ -74,3 +74,26 @@ function myTruncate($string, $limit, $break=" ", $pad="...") {
   // Append the custom pad string exactly as the original function did
   return $truncated . $pad;
 }
+
+/**
+ * Implements hook_metatag_metatags_view_alter().
+ *
+ * Blog posts (siteblog) take og:image from the Rep Image URL field. When a
+ * post has none, the token is empty and Metatag prints no og:image, so social
+ * sites show no preview image. Fall back to the site logo in that case.
+ * The URL can be overridden with the telrhin_og_fallback_image variable.
+ */
+function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance, array $options) {
+  if ($instance !== 'node:siteblog' || !empty($output['og:image'])) {
+    return;
+  }
+  $fallback = array(
+    'og:image' => variable_get('telrhin_og_fallback_image', 'https://telrhin.com/sites/default/files/telrhin-logo-2024.png'),
+    'og:image:alt' => 'The World of Telrhin logo',
+  );
+  foreach ($fallback as $tag => $value) {
+    if (empty($output[$tag]) && ($meta = metatag_get_instance($tag, array('value' => $value)))) {
+      $output[$tag] = $meta->getElement($options);
+    }
+  }
+}
