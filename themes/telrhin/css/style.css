@@ -77,6 +77,16 @@ td, th { padding: .5em; }
   margin-top: 0;
 }
 
+/* 'latest posts' list: keep each date close to its title and space out the posts,
+   overriding the global div margin so the date clearly belongs to the title above it */
+#block-views-latest-posts-block .views-row > div {
+  margin-bottom: 0;
+}
+
+#block-views-latest-posts-block .views-row {
+  margin-bottom: 1em;
+}
+
 /* adjust footer placement */
 footer { margin-top: 1em; }
 
