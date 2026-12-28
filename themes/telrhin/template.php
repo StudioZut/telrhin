@@ -24,14 +24,31 @@ function telrhin_preprocess_field(&$variables) {
  * Implements hook_preprocess_node().
  *
  * Blog posts (current "siteblog" and older "blog" types) show only the date,
- * as "Posted November 11, 2026", with no author name or picture. Spacing below the line
- * is in css/style.css.
+ * as "Posted November 11, 2026", with no author name or picture. If the
+ * post's "add Updated date to Posted date" checkbox (field_show_updated,
+ * ticked by default) is on and it was last saved more than 7 days (calendar
+ * days, site time zone) after it was posted, "(updated December 7, 2026)"
+ * follows in a smaller span.updated. Untick the box when saving a minor edit.
+ * Styles are in css/style.css.
  */
 function telrhin_preprocess_node(&$variables) {
   if (in_array($variables['type'], array('siteblog', 'blog'), TRUE)) {
+    $node = $variables['node'];
     $variables['submitted'] = t('Posted @date', array(
       '@date' => format_date($variables['created'], 'custom', 'F j, Y'),
     ));
+    $show = field_get_items('node', $node, 'field_show_updated');
+    $changed = isset($node->changed) ? $node->changed : 0;
+    if (!empty($show[0]['value']) && $changed > $variables['created']) {
+      // Compare dates as shown on the site, not raw seconds.
+      $posted_day = date_create(format_date($variables['created'], 'custom', 'Y-m-d'));
+      $updated_day = date_create(format_date($changed, 'custom', 'Y-m-d'));
+      if ($posted_day->diff($updated_day)->days > 7) {
+        $variables['submitted'] .= ' <span class="updated">' . t('(updated @date)', array(
+          '@date' => format_date($changed, 'custom', 'F j, Y'),
+        )) . '</span>';
+      }
+    }
     // The template prints the author picture in the same line; drop it too.
     $variables['user_picture'] = '';
   }
