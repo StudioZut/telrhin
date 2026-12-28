@@ -28,6 +28,16 @@ function telrhin_bluesky_handle() {
 }
 
 /**
+ * Returns the hashtags to filter by, lowercase and without the "#".
+ *
+ * @return string[]
+ *   A post needs at least one of these to be shown. Empty means no filter.
+ */
+function telrhin_bluesky_tags() {
+  return variable_get('telrhin_bluesky_tags', array());
+}
+
+/**
  * Implements hook_menu().
  */
 function telrhin_bluesky_menu() {
@@ -40,6 +50,18 @@ function telrhin_bluesky_menu() {
     'type' => MENU_NORMAL_ITEM,
   );
   return $items;
+}
+
+/**
+ * Implements hook_theme().
+ */
+function telrhin_bluesky_theme() {
+  return array(
+    'telrhin_bluesky_post' => array(
+      'variables' => array('post' => array(), 'show_images' => TRUE),
+      'template' => 'telrhin-bluesky-post',
+    ),
+  );
 }
 
 /**
@@ -70,26 +92,36 @@ function telrhin_bluesky_block_view($delta = '') {
   }
   $handle = telrhin_bluesky_handle();
   $stored = variable_get('telrhin_bluesky_posts', array());
-  // Ignore posts stored for a previously configured account.
-  if (empty($stored['posts']) || $stored['handle'] !== $handle) {
+  // Ignore posts stored for a previously configured account or tag filter: if
+  // the fetch after a settings change failed, they may be unwanted.
+  if (empty($stored['posts']) || $stored['handle'] !== $handle || $stored['tags'] !== telrhin_bluesky_tags()) {
     return array();
   }
 
+  $content = array(
+    '#type' => 'container',
+    '#attributes' => array('class' => array('telrhin-bluesky')),
+    '#attached' => array(
+      'css' => array(drupal_get_path('module', 'telrhin_bluesky') . '/telrhin_bluesky.css'),
+    ),
+  );
   $posts = array_slice($stored['posts'], 0, (int) variable_get('telrhin_bluesky_count', 3));
-  $output = '<div class="telrhin-bluesky">';
   foreach ($posts as $post) {
-    $output .= _telrhin_bluesky_render_post($post, variable_get('telrhin_bluesky_show_images', 1));
+    $content['posts'][] = array(
+      '#theme' => 'telrhin_bluesky_post',
+      '#post' => $post,
+      '#show_images' => variable_get('telrhin_bluesky_show_images', 1),
+    );
   }
-  $output .= '<p>' . l(t('Follow @handle on Bluesky', array('@handle' => '@' . $handle)), 'https://bsky.app/profile/' . $handle) . '</p></div>';
+  $content['follow'] = array(
+    '#prefix' => '<p>',
+    '#markup' => l(t('Follow @handle on Bluesky', array('@handle' => '@' . $handle)), 'https://bsky.app/profile/' . $handle),
+    '#suffix' => '</p>',
+  );
 
   return array(
     'subject' => t('Recent posts on Bluesky'),
-    'content' => array(
-      '#markup' => $output,
-      '#attached' => array(
-        'css' => array(drupal_get_path('module', 'telrhin_bluesky') . '/telrhin_bluesky.css'),
-      ),
-    ),
+    'content' => $content,
   );
 }
 
@@ -106,10 +138,21 @@ function telrhin_bluesky_settings_form($form, &$form_state) {
     '#maxlength' => 253,
   );
   $form['telrhin_bluesky_count'] = array(
-    '#type' => 'select',
+    '#type' => 'textfield',
     '#title' => t('Number of posts to show'),
-    '#options' => drupal_map_assoc(range(1, TELRHIN_BLUESKY_MAX)),
+    '#description' => t('A whole number from 1 to @max.', array('@max' => TELRHIN_BLUESKY_MAX)),
     '#default_value' => variable_get('telrhin_bluesky_count', 3),
+    '#required' => TRUE,
+    '#size' => 3,
+    '#maxlength' => 3,
+    '#element_validate' => array('element_validate_integer_positive'),
+  );
+  $form['telrhin_bluesky_tags'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Only show posts with these hashtags'),
+    '#description' => t('Separate hashtags with spaces or commas, for example: #ttrpg #dragonbane. Posts with any one of them are shown; upper and lower case are treated the same. Leave empty to show all posts.'),
+    '#default_value' => _telrhin_bluesky_format_tags(telrhin_bluesky_tags()),
+    '#maxlength' => 255,
   );
   $form['telrhin_bluesky_show_images'] = array(
     '#type' => 'checkbox',
@@ -141,6 +184,17 @@ function telrhin_bluesky_settings_form_validate($form, &$form_state) {
     form_set_error('telrhin_bluesky_handle', t('Enter a full Bluesky handle, such as studiozut.bsky.social.'));
   }
   form_set_value($form['telrhin_bluesky_handle'], $handle, $form_state);
+
+  // The field's own validator has already rejected anything but a positive
+  // whole number.
+  $count = (int) $form_state['values']['telrhin_bluesky_count'];
+  if ($count > TELRHIN_BLUESKY_MAX) {
+    form_set_error('telrhin_bluesky_count', t('The block can show at most @max posts.', array('@max' => TELRHIN_BLUESKY_MAX)));
+  }
+  form_set_value($form['telrhin_bluesky_count'], $count, $form_state);
+
+  $tags = preg_split('/[\s,#]+/u', drupal_strtolower($form_state['values']['telrhin_bluesky_tags']), -1, PREG_SPLIT_NO_EMPTY);
+  form_set_value($form['telrhin_bluesky_tags'], array_values(array_unique($tags)), $form_state);
 }
 
 /**
@@ -148,11 +202,27 @@ function telrhin_bluesky_settings_form_validate($form, &$form_state) {
  */
 function telrhin_bluesky_settings_form_refresh($form, &$form_state) {
   if (telrhin_bluesky_refresh()) {
-    drupal_set_message(t('Fetched the latest posts from Bluesky.'));
+    $stored = variable_get('telrhin_bluesky_posts');
+    if ($stored['posts']) {
+      drupal_set_message(t('Fetched the latest posts from Bluesky.'));
+    }
+    elseif ($stored['tags']) {
+      drupal_set_message(t('None of the recent posts have these hashtags: @tags. The block stays hidden until one does.', array('@tags' => _telrhin_bluesky_format_tags($stored['tags']))), 'warning');
+    }
+    else {
+      drupal_set_message(t('This account has no recent posts, so the block stays hidden.'), 'warning');
+    }
   }
   else {
     drupal_set_message(t('The settings were saved, but posts could not be fetched from Bluesky. Check the handle; details are in the site log.'), 'error');
   }
+}
+
+/**
+ * Formats a list of hashtags for display, e.g. "#ttrpg #dragonbane".
+ */
+function _telrhin_bluesky_format_tags(array $tags) {
+  return $tags ? '#' . implode(' #', $tags) : '';
 }
 
 /**
@@ -163,13 +233,15 @@ function telrhin_bluesky_settings_form_refresh($form, &$form_state) {
  */
 function telrhin_bluesky_refresh() {
   $handle = telrhin_bluesky_handle();
+  $tags = telrhin_bluesky_tags();
   $url = url(TELRHIN_BLUESKY_API, array(
     'external' => TRUE,
     'query' => array(
       'actor' => $handle,
       'filter' => 'posts_no_replies',
-      // More than needed, because reposts are dropped below.
-      'limit' => 50,
+      // The most the API returns at once, because reposts and posts without
+      // the chosen hashtags are dropped below.
+      'limit' => 100,
     ),
   ));
   $response = drupal_http_request($url, array('timeout' => 10));
@@ -178,7 +250,7 @@ function telrhin_bluesky_refresh() {
     watchdog('telrhin_bluesky', 'Could not fetch posts for %handle: @code @error', array(
       '%handle' => $handle,
       '@code' => $response->code,
-      '@error' => isset($response->error) ? $response->error : '',
+      '@error' => $response->error ?? '',
     ), WATCHDOG_WARNING);
     return FALSE;
   }
@@ -191,8 +263,9 @@ function telrhin_bluesky_refresh() {
 
   variable_set('telrhin_bluesky_posts', array(
     'handle' => $handle,
+    'tags' => $tags,
     'fetched' => REQUEST_TIME,
-    'posts' => _telrhin_bluesky_parse_feed($data['feed']),
+    'posts' => _telrhin_bluesky_parse_feed($data['feed'], $tags),
   ));
   return TRUE;
 }
@@ -202,11 +275,13 @@ function telrhin_bluesky_refresh() {
  *
  * @param array $feed
  *   The decoded "feed" list from getAuthorFeed.
+ * @param string[] $tags
+ *   Keep only posts with at least one of these hashtags; empty keeps all.
  *
  * @return array
  *   Up to TELRHIN_BLUESKY_MAX posts, newest first. Values are unescaped.
  */
-function _telrhin_bluesky_parse_feed(array $feed) {
+function _telrhin_bluesky_parse_feed(array $feed, array $tags = array()) {
   $posts = array();
   foreach ($feed as $item) {
     // "reason" marks reposts (and pins), which aren't new posts.
@@ -214,20 +289,23 @@ function _telrhin_bluesky_parse_feed(array $feed) {
       continue;
     }
     $record = $item['post']['record'];
+    if ($tags && !array_intersect($tags, _telrhin_bluesky_record_tags($record))) {
+      continue;
+    }
     $created = isset($record['createdAt']) ? strtotime($record['createdAt']) : FALSE;
 
     $post = array(
       // at://<did>/app.bsky.feed.post/<key>. The DID keeps working if the
       // handle changes.
       'url' => 'https://bsky.app/profile/' . $item['post']['author']['did'] . '/post/' . basename($item['post']['uri']),
-      'text' => isset($record['text']) ? $record['text'] : '',
-      'facets' => isset($record['facets']) ? $record['facets'] : array(),
+      'text' => $record['text'] ?? '',
+      'facets' => $record['facets'] ?? array(),
       'created' => $created ? $created : REQUEST_TIME,
       'image' => NULL,
       'card' => NULL,
     );
 
-    $embed = isset($item['post']['embed']) ? $item['post']['embed'] : array();
+    $embed = $item['post']['embed'] ?? array();
     // A quote post with attachments nests them under "media".
     if (isset($embed['media'])) {
       $embed = $embed['media'];
@@ -235,7 +313,7 @@ function _telrhin_bluesky_parse_feed(array $feed) {
     if (isset($embed['images'][0]['thumb'])) {
       $post['image'] = array(
         'src' => $embed['images'][0]['thumb'],
-        'alt' => isset($embed['images'][0]['alt']) ? $embed['images'][0]['alt'] : '',
+        'alt' => $embed['images'][0]['alt'] ?? '',
         'more' => count($embed['images']) - 1,
       );
     }
@@ -263,31 +341,59 @@ function _telrhin_bluesky_parse_feed(array $feed) {
 }
 
 /**
- * Renders one stored post as HTML.
+ * Returns a post's hashtags, lowercase and without the "#".
  */
-function _telrhin_bluesky_render_post(array $post, $show_images) {
-  $output = '<div class="telrhin-bluesky-post">';
-  if ($post['text'] !== '') {
-    $output .= '<div class="telrhin-bluesky-text">' . _telrhin_bluesky_render_text($post['text'], $post['facets']) . '</div>';
+function _telrhin_bluesky_record_tags(array $record) {
+  // Tags attached to the post without appearing in its text.
+  $tags = $record['tags'] ?? array();
+  // Hashtags in the text.
+  foreach ($record['facets'] ?? array() as $facet) {
+    foreach ($facet['features'] ?? array() as $feature) {
+      if (isset($feature['tag'])) {
+        $tags[] = $feature['tag'];
+      }
+    }
   }
+  return array_map('drupal_strtolower', $tags);
+}
 
-  if ($show_images && $post['image'] && _telrhin_bluesky_is_web_url($post['image']['src'])) {
+/**
+ * Prepares variables for telrhin-bluesky-post.tpl.php.
+ *
+ * Escapes everything here, so the template only prints.
+ */
+function template_preprocess_telrhin_bluesky_post(&$variables) {
+  $post = $variables['post'];
+  $variables['text'] = _telrhin_bluesky_render_text($post['text'], $post['facets']);
+
+  $variables['image'] = '';
+  if ($variables['show_images'] && $post['image'] && _telrhin_bluesky_is_web_url($post['image']['src'])) {
     // The image is a link, so it needs a text alternative even if the post's
     // author didn't write one.
-    $alt = trim($post['image']['alt']) !== '' ? trim($post['image']['alt']) : t('Image from this Bluesky post');
-    $img = '<img src="' . check_plain($post['image']['src']) . '" alt="' . check_plain($alt) . '" loading="lazy" />';
+    $alt = trim($post['image']['alt']);
+    $image = theme('image', array(
+      'path' => $post['image']['src'],
+      'alt' => $alt !== '' ? $alt : t('Image from this Bluesky post'),
+      'attributes' => array('loading' => 'lazy'),
+    ));
     if ($post['image']['more'] > 0) {
-      $img .= '<small>' . format_plural($post['image']['more'], '+ 1 more image', '+ @count more images') . '</small>';
+      $image .= '<small>' . format_plural($post['image']['more'], '+ 1 more image', '+ @count more images') . '</small>';
     }
-    $output .= l($img, $post['url'], array('html' => TRUE, 'attributes' => array('class' => array('telrhin-bluesky-image'))));
+    $variables['image'] = l($image, $post['url'], array(
+      'html' => TRUE,
+      'attributes' => array('class' => array('telrhin-bluesky-image')),
+    ));
   }
+
+  $variables['card'] = '';
   if ($post['card'] && _telrhin_bluesky_is_web_url($post['card']['url'])) {
-    $output .= '<div class="telrhin-bluesky-card">' . _telrhin_bluesky_link($post['card']['title'], $post['card']['url']) . '</div>';
+    $variables['card'] = _telrhin_bluesky_link($post['card']['title'], $post['card']['url']);
   }
 
   // An absolute date: "2 hours ago" would go stale in the page cache.
-  $output .= '<div class="telrhin-bluesky-date">' . l(format_date($post['created'], 'custom', 'F j, Y'), $post['url'], array('attributes' => array('title' => t('View this post on Bluesky')))) . '</div>';
-  return $output . '</div>';
+  $variables['date'] = l(format_date($post['created'], 'custom', 'F j, Y'), $post['url'], array(
+    'attributes' => array('title' => t('View this post on Bluesky')),
+  ));
 }
 
 /**
@@ -322,7 +428,7 @@ function _telrhin_bluesky_render_text($text, array $facets) {
   $output = '';
   $position = 0;
   foreach ($links as $start => $link) {
-    list($end, $url) = $link;
+    [$end, $url] = $link;
     // Skip offsets that overlap, are out of range, or split a character
     // (check_plain() returns '' for invalid UTF-8, which would lose text).
     if ($start < $position || $end <= $start || $end > strlen($text)) {
