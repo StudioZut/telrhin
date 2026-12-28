@@ -1,0 +1,357 @@
+<?php
+
+/**
+ * @file
+ * Provides a block showing recent posts from a Bluesky account.
+ *
+ * Posts come from Bluesky's public API, which needs no login or API key. They
+ * are fetched on cron (and when the settings are saved) and stored in the
+ * 'telrhin_bluesky_posts' variable, so page views never wait for Bluesky, and
+ * the last good copy stays up if a fetch fails.
+ */
+
+/**
+ * Public API endpoint for an account's posts.
+ */
+define('TELRHIN_BLUESKY_API', 'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed');
+
+/**
+ * Most posts the block can show; this many are stored on each fetch.
+ */
+define('TELRHIN_BLUESKY_MAX', 10);
+
+/**
+ * Returns the configured Bluesky handle, without the leading "@".
+ */
+function telrhin_bluesky_handle() {
+  return variable_get('telrhin_bluesky_handle', 'studiozut.bsky.social');
+}
+
+/**
+ * Implements hook_menu().
+ */
+function telrhin_bluesky_menu() {
+  $items['admin/config/content/telrhin_bluesky'] = array(
+    'title' => 'Telrhin Bluesky block',
+    'description' => 'Choose the Bluesky account and how many posts the block shows.',
+    'page callback' => 'drupal_get_form',
+    'page arguments' => array('telrhin_bluesky_settings_form'),
+    'access arguments' => array('administer blocks'),
+    'type' => MENU_NORMAL_ITEM,
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_cron().
+ */
+function telrhin_bluesky_cron() {
+  telrhin_bluesky_refresh();
+}
+
+/**
+ * Implements hook_block_info().
+ */
+function telrhin_bluesky_block_info() {
+  $blocks['recent_posts'] = array(
+    'info' => t('Bluesky: recent posts'),
+    // Rendered from a stored variable, so caching would gain nothing.
+    'cache' => DRUPAL_NO_CACHE,
+  );
+  return $blocks;
+}
+
+/**
+ * Implements hook_block_view().
+ */
+function telrhin_bluesky_block_view($delta = '') {
+  if ($delta !== 'recent_posts') {
+    return array();
+  }
+  $handle = telrhin_bluesky_handle();
+  $stored = variable_get('telrhin_bluesky_posts', array());
+  // Ignore posts stored for a previously configured account.
+  if (empty($stored['posts']) || $stored['handle'] !== $handle) {
+    return array();
+  }
+
+  $posts = array_slice($stored['posts'], 0, (int) variable_get('telrhin_bluesky_count', 3));
+  $output = '<div class="telrhin-bluesky">';
+  foreach ($posts as $post) {
+    $output .= _telrhin_bluesky_render_post($post, variable_get('telrhin_bluesky_show_images', 1));
+  }
+  $output .= '<p>' . l(t('Follow @handle on Bluesky', array('@handle' => '@' . $handle)), 'https://bsky.app/profile/' . $handle) . '</p></div>';
+
+  return array(
+    'subject' => t('Recent posts on Bluesky'),
+    'content' => array(
+      '#markup' => $output,
+      '#attached' => array(
+        'css' => array(drupal_get_path('module', 'telrhin_bluesky') . '/telrhin_bluesky.css'),
+      ),
+    ),
+  );
+}
+
+/**
+ * Settings form.
+ */
+function telrhin_bluesky_settings_form($form, &$form_state) {
+  $form['telrhin_bluesky_handle'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Bluesky handle'),
+    '#description' => t('For example: studiozut.bsky.social'),
+    '#default_value' => telrhin_bluesky_handle(),
+    '#required' => TRUE,
+    '#maxlength' => 253,
+  );
+  $form['telrhin_bluesky_count'] = array(
+    '#type' => 'select',
+    '#title' => t('Number of posts to show'),
+    '#options' => drupal_map_assoc(range(1, TELRHIN_BLUESKY_MAX)),
+    '#default_value' => variable_get('telrhin_bluesky_count', 3),
+  );
+  $form['telrhin_bluesky_show_images'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Show images'),
+    '#description' => t("Images load from Bluesky's servers in the visitor's browser."),
+    '#default_value' => variable_get('telrhin_bluesky_show_images', 1),
+  );
+
+  $stored = variable_get('telrhin_bluesky_posts', array());
+  $form['status'] = array(
+    '#markup' => '<p>' . (empty($stored['fetched'])
+      ? t('No posts have been fetched yet.')
+      : t('Last successful update: @date. Posts update on cron, and whenever this form is saved.', array('@date' => format_date($stored['fetched'])))) . '</p>',
+  );
+
+  $form = system_settings_form($form);
+  // Runs after the default handler has saved the settings.
+  $form['#submit'][] = 'telrhin_bluesky_settings_form_refresh';
+  return $form;
+}
+
+/**
+ * Form validation handler.
+ */
+function telrhin_bluesky_settings_form_validate($form, &$form_state) {
+  $handle = strtolower(ltrim(trim($form_state['values']['telrhin_bluesky_handle']), '@'));
+  // A handle is a domain name.
+  if (!preg_match('/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/D', $handle)) {
+    form_set_error('telrhin_bluesky_handle', t('Enter a full Bluesky handle, such as studiozut.bsky.social.'));
+  }
+  form_set_value($form['telrhin_bluesky_handle'], $handle, $form_state);
+}
+
+/**
+ * Form submit handler: fetches posts with the settings just saved.
+ */
+function telrhin_bluesky_settings_form_refresh($form, &$form_state) {
+  if (telrhin_bluesky_refresh()) {
+    drupal_set_message(t('Fetched the latest posts from Bluesky.'));
+  }
+  else {
+    drupal_set_message(t('The settings were saved, but posts could not be fetched from Bluesky. Check the handle; details are in the site log.'), 'error');
+  }
+}
+
+/**
+ * Fetches recent posts from Bluesky and stores them.
+ *
+ * @return bool
+ *   TRUE on success. On failure the stored posts are left as they were.
+ */
+function telrhin_bluesky_refresh() {
+  $handle = telrhin_bluesky_handle();
+  $url = url(TELRHIN_BLUESKY_API, array(
+    'external' => TRUE,
+    'query' => array(
+      'actor' => $handle,
+      'filter' => 'posts_no_replies',
+      // More than needed, because reposts are dropped below.
+      'limit' => 50,
+    ),
+  ));
+  $response = drupal_http_request($url, array('timeout' => 10));
+
+  if ((int) $response->code !== 200) {
+    watchdog('telrhin_bluesky', 'Could not fetch posts for %handle: @code @error', array(
+      '%handle' => $handle,
+      '@code' => $response->code,
+      '@error' => isset($response->error) ? $response->error : '',
+    ), WATCHDOG_WARNING);
+    return FALSE;
+  }
+
+  $data = json_decode($response->data, TRUE);
+  if (!isset($data['feed']) || !is_array($data['feed'])) {
+    watchdog('telrhin_bluesky', 'Unexpected response from Bluesky for %handle.', array('%handle' => $handle), WATCHDOG_WARNING);
+    return FALSE;
+  }
+
+  variable_set('telrhin_bluesky_posts', array(
+    'handle' => $handle,
+    'fetched' => REQUEST_TIME,
+    'posts' => _telrhin_bluesky_parse_feed($data['feed']),
+  ));
+  return TRUE;
+}
+
+/**
+ * Reduces the API's feed to the account's own posts and the parts we display.
+ *
+ * @param array $feed
+ *   The decoded "feed" list from getAuthorFeed.
+ *
+ * @return array
+ *   Up to TELRHIN_BLUESKY_MAX posts, newest first. Values are unescaped.
+ */
+function _telrhin_bluesky_parse_feed(array $feed) {
+  $posts = array();
+  foreach ($feed as $item) {
+    // "reason" marks reposts (and pins), which aren't new posts.
+    if (isset($item['reason']) || !isset($item['post']['uri'], $item['post']['author']['did'], $item['post']['record'])) {
+      continue;
+    }
+    $record = $item['post']['record'];
+    $created = isset($record['createdAt']) ? strtotime($record['createdAt']) : FALSE;
+
+    $post = array(
+      // at://<did>/app.bsky.feed.post/<key>. The DID keeps working if the
+      // handle changes.
+      'url' => 'https://bsky.app/profile/' . $item['post']['author']['did'] . '/post/' . basename($item['post']['uri']),
+      'text' => isset($record['text']) ? $record['text'] : '',
+      'facets' => isset($record['facets']) ? $record['facets'] : array(),
+      'created' => $created ? $created : REQUEST_TIME,
+      'image' => NULL,
+      'card' => NULL,
+    );
+
+    $embed = isset($item['post']['embed']) ? $item['post']['embed'] : array();
+    // A quote post with attachments nests them under "media".
+    if (isset($embed['media'])) {
+      $embed = $embed['media'];
+    }
+    if (isset($embed['images'][0]['thumb'])) {
+      $post['image'] = array(
+        'src' => $embed['images'][0]['thumb'],
+        'alt' => isset($embed['images'][0]['alt']) ? $embed['images'][0]['alt'] : '',
+        'more' => count($embed['images']) - 1,
+      );
+    }
+    elseif (isset($embed['external']['uri'])) {
+      $post['card'] = array(
+        'url' => $embed['external']['uri'],
+        'title' => !empty($embed['external']['title']) ? $embed['external']['title'] : $embed['external']['uri'],
+      );
+    }
+    elseif (isset($embed['thumbnail'])) {
+      // Video: show its still image, linked to the post.
+      $post['image'] = array(
+        'src' => $embed['thumbnail'],
+        'alt' => !empty($embed['alt']) ? $embed['alt'] : t('Video'),
+        'more' => 0,
+      );
+    }
+
+    $posts[] = $post;
+    if (count($posts) >= TELRHIN_BLUESKY_MAX) {
+      break;
+    }
+  }
+  return $posts;
+}
+
+/**
+ * Renders one stored post as HTML.
+ */
+function _telrhin_bluesky_render_post(array $post, $show_images) {
+  $output = '<div class="telrhin-bluesky-post">';
+  if ($post['text'] !== '') {
+    $output .= '<div class="telrhin-bluesky-text">' . _telrhin_bluesky_render_text($post['text'], $post['facets']) . '</div>';
+  }
+
+  if ($show_images && $post['image'] && _telrhin_bluesky_is_web_url($post['image']['src'])) {
+    // The image is a link, so it needs a text alternative even if the post's
+    // author didn't write one.
+    $alt = trim($post['image']['alt']) !== '' ? trim($post['image']['alt']) : t('Image from this Bluesky post');
+    $img = '<img src="' . check_plain($post['image']['src']) . '" alt="' . check_plain($alt) . '" loading="lazy" />';
+    if ($post['image']['more'] > 0) {
+      $img .= '<small>' . format_plural($post['image']['more'], '+ 1 more image', '+ @count more images') . '</small>';
+    }
+    $output .= l($img, $post['url'], array('html' => TRUE, 'attributes' => array('class' => array('telrhin-bluesky-image'))));
+  }
+  if ($post['card'] && _telrhin_bluesky_is_web_url($post['card']['url'])) {
+    $output .= '<div class="telrhin-bluesky-card">' . _telrhin_bluesky_link($post['card']['title'], $post['card']['url']) . '</div>';
+  }
+
+  // An absolute date: "2 hours ago" would go stale in the page cache.
+  $output .= '<div class="telrhin-bluesky-date">' . l(format_date($post['created'], 'custom', 'F j, Y'), $post['url'], array('attributes' => array('title' => t('View this post on Bluesky')))) . '</div>';
+  return $output . '</div>';
+}
+
+/**
+ * Converts post text to HTML, linking its URLs, hashtags and mentions.
+ *
+ * Bluesky marks these as "facets" with UTF-8 byte offsets, which match PHP's
+ * byte-based substr() and strlen().
+ */
+function _telrhin_bluesky_render_text($text, array $facets) {
+  $links = array();
+  foreach ($facets as $facet) {
+    if (!isset($facet['index']['byteStart'], $facet['index']['byteEnd'], $facet['features'][0]['$type'])) {
+      continue;
+    }
+    $feature = $facet['features'][0];
+    $url = NULL;
+    if ($feature['$type'] === 'app.bsky.richtext.facet#link' && isset($feature['uri'])) {
+      $url = $feature['uri'];
+    }
+    elseif ($feature['$type'] === 'app.bsky.richtext.facet#tag' && isset($feature['tag'])) {
+      $url = 'https://bsky.app/hashtag/' . rawurlencode($feature['tag']);
+    }
+    elseif ($feature['$type'] === 'app.bsky.richtext.facet#mention' && isset($feature['did'])) {
+      $url = 'https://bsky.app/profile/' . $feature['did'];
+    }
+    if ($url !== NULL && _telrhin_bluesky_is_web_url($url)) {
+      $links[(int) $facet['index']['byteStart']] = array((int) $facet['index']['byteEnd'], $url);
+    }
+  }
+  ksort($links);
+
+  $output = '';
+  $position = 0;
+  foreach ($links as $start => $link) {
+    list($end, $url) = $link;
+    // Skip offsets that overlap, are out of range, or split a character
+    // (check_plain() returns '' for invalid UTF-8, which would lose text).
+    if ($start < $position || $end <= $start || $end > strlen($text)) {
+      continue;
+    }
+    $before = substr($text, $position, $start - $position);
+    $label = substr($text, $start, $end - $start);
+    if (!drupal_validate_utf8($before) || !drupal_validate_utf8($label)) {
+      continue;
+    }
+    $output .= check_plain($before) . _telrhin_bluesky_link($label, $url);
+    $position = $end;
+  }
+  $output .= check_plain((string) substr($text, $position));
+  return nl2br($output);
+}
+
+/**
+ * Builds a link to an address found in a post.
+ *
+ * Not l(): it would parse and rebuild the URL's query string and fragment.
+ */
+function _telrhin_bluesky_link($label, $url) {
+  return '<a href="' . check_plain($url) . '">' . check_plain($label) . '</a>';
+}
+
+/**
+ * Checks that a URL from the API is http(s), not e.g. javascript:.
+ */
+function _telrhin_bluesky_is_web_url($url) {
+  return is_string($url) && preg_match('@^https?://@i', $url);
+}

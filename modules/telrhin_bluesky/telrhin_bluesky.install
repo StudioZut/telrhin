@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for telrhin_bluesky.
+ */
+
+/**
+ * Implements hook_enable().
+ */
+function telrhin_bluesky_enable() {
+  // Fill the block straight away instead of waiting for the next cron run.
+  telrhin_bluesky_refresh();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function telrhin_bluesky_uninstall() {
+  variable_del('telrhin_bluesky_handle');
+  variable_del('telrhin_bluesky_count');
+  variable_del('telrhin_bluesky_show_images');
+  variable_del('telrhin_bluesky_posts');
+}
