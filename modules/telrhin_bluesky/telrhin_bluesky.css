@@ -12,11 +12,13 @@
 }
 .telrhin-bluesky-image {
   display: block;
-  margin-bottom: .5em;
+  padding: 1em;
+  text-align: center;
 }
 .telrhin-bluesky-image img {
   display: block;
-  max-width: 100%;
+  margin: 0 auto;
+  max-width: 50%;
   max-height: 300px;
   height: auto;
   width: auto;
