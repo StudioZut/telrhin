@@ -7,8 +7,6 @@
 }
 .telrhin-bluesky-post {
   position: relative;
-  display: flex;
-  align-items: flex-start;
   margin: 0;
   padding: 14px 10px 14px 44px;
   border-radius: 10px;
@@ -44,6 +42,12 @@
   background: #f3f3f3;
   box-shadow: inset 0 0 0 1px #ddd;
 }
+/* The text and thumbnail, side by side below the hashtag. */
+.telrhin-bluesky-main {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+}
 .telrhin-bluesky-body {
   flex: 1;
   /* Lets long words wrap instead of pushing the thumbnail out. */
@@ -52,6 +56,7 @@
   overflow-wrap: break-word;
   word-wrap: break-word;
 }
+.telrhin-bluesky-tag,
 .telrhin-bluesky-body > div {
   margin: 0;
 }
@@ -106,11 +111,19 @@
   height: 14px;
   vertical-align: -2px;
 }
-.telrhin-bluesky-thumb {
+/* Two classes, to override the height of Bootstrap's .img-responsive. */
+.telrhin-bluesky-post .telrhin-bluesky-thumb {
   flex: none;
   width: 88px;
   height: 88px;
+  /* Level with the top of the first line's letters. */
+  margin-top: 4px;
   margin-left: 12px;
   border-radius: 8px;
   object-fit: cover;
+}
+/* The placeholder is a wide logo: fit all of it, on its own background color. */
+.telrhin-bluesky-post .telrhin-bluesky-placeholder {
+  background: #f6f3ea;
+  object-fit: contain;
 }
