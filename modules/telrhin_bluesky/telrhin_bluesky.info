@@ -3,4 +3,5 @@ description = Provides a block showing the most recent posts from a Bluesky acco
 core = 7.x
 version = 7.x-1.0
 package = Zutworks
+dependencies[] = telrhin_functions
 configure = admin/config/content/telrhin_bluesky

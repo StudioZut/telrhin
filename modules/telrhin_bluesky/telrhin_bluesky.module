@@ -446,11 +446,20 @@ function template_preprocess_telrhin_bluesky_post(&$variables) {
   }
 
   $variables['image'] = '';
-  if ($variables['show_images'] && $post['image'] && _telrhin_bluesky_is_web_url($post['image']['src'])) {
+  if ($variables['show_images']) {
+    $image = $post['image'];
+    $classes = array('telrhin-bluesky-thumb');
+    if (!$image || !_telrhin_bluesky_is_web_url($image['src'])) {
+      // The same placeholder as blog posts without an image have in the RSS
+      // feed. It's decorative here, so it has no alternative text.
+      $placeholder = telrhin_functions_share_image(NULL);
+      $image = array('src' => $placeholder['url'], 'alt' => '');
+      $classes[] = 'telrhin-bluesky-placeholder';
+    }
     $variables['image'] = theme('image', array(
-      'path' => $post['image']['src'],
-      'alt' => trim($post['image']['alt']),
-      'attributes' => array('class' => array('telrhin-bluesky-thumb'), 'loading' => 'lazy'),
+      'path' => $image['src'],
+      'alt' => trim($image['alt']),
+      'attributes' => array('class' => $classes, 'loading' => 'lazy'),
     ));
   }
 }
