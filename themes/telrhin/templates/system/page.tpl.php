@@ -80,7 +80,7 @@
         <a class="logo navbar-btn pull-left" href="<?php print $front_page; ?>" title="<?php print t('Home'); ?>">
           <img class="logo-light" src="<?php print $logo; ?>" alt="<?php print t('Home'); ?>" />
           <?php // Lazy, so it's only downloaded in dark mode. ?>
-          <img class="logo-dark" src="<?php print file_create_url(drupal_get_path('theme', 'telrhin') . '/images/logo-dark.png'); ?>" width="278" height="133" loading="lazy" alt="<?php print t('Home'); ?>" />
+          <img class="logo-dark" src="<?php print file_create_url(drupal_get_path('theme', 'telrhin') . '/images/logo-dark.svg'); ?>" width="278" height="133" loading="lazy" alt="<?php print t('Home'); ?>" />
         </a>
       <?php endif; ?>
 
