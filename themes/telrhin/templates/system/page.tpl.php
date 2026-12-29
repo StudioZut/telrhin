@@ -78,7 +78,9 @@
     <div class="navbar-header">
       <?php if ($logo): ?>
         <a class="logo navbar-btn pull-left" href="<?php print $front_page; ?>" title="<?php print t('Home'); ?>">
-          <img src="<?php print $logo; ?>" alt="<?php print t('Home'); ?>" />
+          <img class="logo-light" src="<?php print $logo; ?>" alt="<?php print t('Home'); ?>" />
+          <?php // Lazy, so it's only downloaded in dark mode. ?>
+          <img class="logo-dark" src="<?php print file_create_url(drupal_get_path('theme', 'telrhin') . '/images/logo-dark.png'); ?>" width="278" height="133" loading="lazy" alt="<?php print t('Home'); ?>" />
         </a>
       <?php endif; ?>
 
@@ -109,6 +111,11 @@
             <?php print render($page['navigation']); ?>
           <?php endif; ?>
         </nav>
+        <div class="color-mode btn-group btn-group-sm navbar-right" role="group" aria-label="<?php print t('Color theme'); ?>" hidden>
+          <button type="button" class="btn btn-default" data-color-mode="auto" title="<?php print t("Follow this device's setting"); ?>"><?php print t('Auto'); ?></button>
+          <button type="button" class="btn btn-default" data-color-mode="light"><?php print t('Light'); ?></button>
+          <button type="button" class="btn btn-default" data-color-mode="dark"><?php print t('Dark'); ?></button>
+        </div>
       </div>
     <?php endif; ?>
   </div>

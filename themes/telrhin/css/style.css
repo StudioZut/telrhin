@@ -149,3 +149,11 @@ footer { margin-top: 1em; }
     border-top: 69px solid #fff;
     border-left: 69px solid transparent;
 }
+
+/* logo for dark mode; css/dark.css swaps the two */
+.logo .logo-dark { display: none; }
+
+/* Auto / Light / Dark buttons in the menu bar (js/color-mode.js shows them) */
+.color-mode { margin: 10px 0; }
+.color-mode[hidden] { display: none; }
+.color-mode .btn { margin: 0 0 0 -1px; }

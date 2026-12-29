@@ -62,6 +62,47 @@
   <link rel="alternate" type="application/rss+xml" title="Telrhin: a campaign setting for dice & paper roleplaying" href="https://telrhin.com/blogposts.xml" />
   <title><?php print $head_title; ?></title>
   <?php print $styles; ?>
+  <script>
+  /* Color mode: "auto" follows the device, through the media query on the dark
+     stylesheets; "light" and "dark" (remembered in this browser) override it.
+     This has to run here, before the page is drawn, to avoid a flash. */
+  window.telrhinColorMode = (function () {
+    var key = 'telrhin-color-mode', auto = '(prefers-color-scheme: dark)', chosen = 'auto';
+    var sheets = document.querySelectorAll('link[media="' + auto + '"], style[media="' + auto + '"]');
+    function apply() {
+      try { chosen = localStorage.getItem(key) || 'auto'; } catch (e) {}
+      var media = {light: 'not all', dark: 'all'}[chosen] || auto;
+      for (var i = 0; i < sheets.length; i++) { sheets[i].media = media; }
+    }
+    apply();
+    // On a light device the browser treats the dark stylesheets as optional and
+    // draws the page without waiting for them. If the visitor chose dark, hide
+    // the page until they have loaded (3 seconds at most).
+    if (chosen === 'dark' && !(window.matchMedia && matchMedia(auto).matches)) {
+      var cover = document.createElement('style'), start = Date.now();
+      cover.textContent = 'html { background: #272b30; } body { visibility: hidden; }';
+      document.head.appendChild(cover);
+      (function wait() {
+        for (var i = 0; i < sheets.length; i++) {
+          if (!sheets[i].sheet && Date.now() - start < 3000) {
+            setTimeout(wait, 10);
+            return;
+          }
+        }
+        document.head.removeChild(cover);
+      })();
+    }
+    return {
+      apply: apply,
+      get: function () { return chosen; },
+      set: function (mode) {
+        try { localStorage.setItem(key, mode); } catch (e) {}
+        chosen = mode;
+        apply();
+      }
+    };
+  })();
+  </script>
   <!-- HTML5 element support for IE6-8 -->
   <!--[if lt IE 9]>
     <script src="https://cdn.jsdelivr.net/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
@@ -76,26 +117,6 @@
   </div>
   <?php print $page_top; ?>
   <?php print $page; ?>
-
-<!-- logo swap for dark mode: works but rest of site has no dark mode so browsers handle the site differently (Via converts it, most others don't) -->
-<script>
-function isDarkMode() {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ||
-    document.documentElement.classList.contains('dark-mode') ||
-    document.documentElement.classList.contains('dark');
-}
-if (isDarkMode()) {
-  // commenting out for now -- but this works      
-  // const image = document.querySelector('.logo img');
-  //image.src = 'https://telrhin.com/sites/default/files/telrhin-logo-2024-dark.png';
-  console.log("Dark mode is detected");
-} else {
-  console.log("Dark mode is not detected");
-}
-</script>
-
-
-
   <?php print $page_bottom; ?>
 </body>
 </html>

@@ -60,6 +60,10 @@ function telrhin_preprocess_node(&$variables) {
  * Adds the site icons (files at the docroot: favicon.ico,
  * apple-touch-icon.png, favicons/). The classic favicon link comes from the
  * theme's "Shortcut icon" setting, which points at /favicon.ico.
+ *
+ * Also adds the dark mode stylesheets. Their media query makes them follow the
+ * device's setting; the script in html.tpl.php changes it when the visitor
+ * picks a mode, and finds them by this exact media value.
  */
 function telrhin_preprocess_html(&$variables) {
   $icons = array(
@@ -70,4 +74,15 @@ function telrhin_preprocess_html(&$variables) {
   foreach ($icons as $icon) {
     drupal_add_html_head_link($icon);
   }
+
+  $dark = array(
+    'media' => '(prefers-color-scheme: dark)',
+    'group' => CSS_THEME,
+    'every_page' => TRUE,
+  );
+  // Bootswatch's dark Slate theme, for the Bootstrap version in use. Its weight
+  // puts it after Bootstrap (-2.98) and before the site's own styles.
+  $slate = 'https://cdn.jsdelivr.net/npm/bootswatch@3.4.1/slate/bootstrap.min.css';
+  drupal_add_css($slate, $dark + array('type' => 'external', 'weight' => -2));
+  drupal_add_css(drupal_get_path('theme', 'telrhin') . '/css/dark.css', $dark + array('weight' => 100));
 }
