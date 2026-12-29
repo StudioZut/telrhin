@@ -1,0 +1,113 @@
+/* Dark mode colors.
+   Loaded after css/style.css, and only applied in dark mode (see
+   telrhin_preprocess_html() in template.php). The Bootstrap parts come from
+   Bootswatch's Slate theme; this file covers the site's own styles. */
+
+/* Dark scrollbars and form controls. */
+:root { color-scheme: dark; }
+
+/* The same as in Slate, so the page is still dark if Slate loads late. */
+body { background-color: #272b30; color: #c8c8c8; }
+
+/* Slate's links are white, like headings; make them recognizable. */
+a { color: #8ab8e0; }
+a:hover, a:focus { color: #b9d6f0; }
+
+/* Header, with a logo for dark backgrounds. */
+#navbar { background-color: #32383e; background-image: none; }
+.logo .logo-light { display: none; }
+.logo .logo-dark { display: block; }
+
+/* Keep the site's blue buttons. */
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus {
+  background: #337ab7;
+  border-color: #2e6da4;
+  color: #fff;
+  text-shadow: none;
+}
+.btn-primary:hover, .btn-primary:focus { background: #286090; }
+
+/* Darker than Slate's light blue, so the white label is readable. */
+.btn-info,
+.btn-info:hover,
+.btn-info:focus {
+  background: #24728f;
+  border-color: #1d5c73;
+}
+/* Unstyled buttons in page content (Expand | Collapse). */
+button:not([class]) {
+  background-color: #3a4046;
+  border: 1px solid #6c747b;
+  color: #e6e6e6;
+}
+
+.form-control,
+.form-control:focus {
+  background-color: #1f2226;
+  border-color: #555b61;
+  color: #ddd;
+}
+#autocomplete { background: #32383e; }
+
+/* Boxes and lines. "body" outranks styles set inside page content. */
+.boxout,
+body blockquote,
+#block-views-latest-post-block .view-latest-post {
+  border-color: #6c747b;
+}
+body .sectionx:after { border-color: #4b5157; }
+body .warren,
+[style*="background-color: gainsboro"] {
+  background-color: #3a4046 !important;
+}
+.flavorbox { background-color: #2f4236; }
+.foldtr:before { border-bottom-color: #46594d; }
+.foldtr:after { border-top-color: #272b30; }
+
+/* The parchment-style fumble table keeps its own light colors. */
+.fumble-table__table { background-color: transparent; }
+
+/* Blog post dates. */
+.submitted,
+.submitted span {
+  color: #a7adb3;
+}
+
+/* Bluesky block. */
+.telrhin-bluesky-headline a,
+.telrhin-bluesky-headline a:hover,
+.telrhin-bluesky-headline a:focus {
+  color: #e6e6e6;
+}
+.telrhin-bluesky-body > .telrhin-bluesky-meta { color: #a7adb3; }
+.telrhin-bluesky-post + .telrhin-bluesky-post::after { border-top-color: #4b5157; }
+.telrhin-bluesky-post:hover,
+.telrhin-bluesky-post:focus-within {
+  background: #32383e;
+  box-shadow: inset 0 0 0 1px #4b5157;
+}
+
+/* Text colors written into page content: lighter versions of each.
+   !important is needed to override a style attribute. */
+/* Dark red-brown and maroon. */
+[style*="color: rgb(153, 51, 0)"],
+[style*="color: rgb(153,51,0)"],
+[style*="color:#993300"],
+[style*="color: #993300"],
+[style*="color: rgb(128, 0, 0)"],
+font[color="#993300"] {
+  color: #e6a07c !important;
+}
+/* Bright red. */
+[style*="color: rgb(255, 0, 0)"] { color: #ff8078 !important; }
+/* Dark blue. */
+[style*="color: rgb(59, 89, 152)"] { color: #9db4e4 !important; }
+/* Mid gray. */
+[style*="color: rgb(119, 119, 119)"] { color: #a7adb3 !important; }
+/* Near black. */
+[style*="color: rgb(51, 51, 51)"],
+[style*="color: #555"] {
+  color: inherit !important;
+}
