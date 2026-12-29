@@ -105,6 +105,10 @@ function telrhin_bluesky_block_view($delta = '') {
       'css' => array(drupal_get_path('module', 'telrhin_bluesky') . '/telrhin_bluesky.css'),
     ),
   );
+  $content['posts'] = array(
+    '#prefix' => '<ol class="telrhin-bluesky-list">',
+    '#suffix' => '</ol>',
+  );
   $posts = array_slice($stored['posts'], 0, (int) variable_get('telrhin_bluesky_count', 3));
   foreach ($posts as $post) {
     $content['posts'][] = array(
@@ -289,20 +293,23 @@ function _telrhin_bluesky_parse_feed(array $feed, array $tags = array()) {
       continue;
     }
     $record = $item['post']['record'];
-    if ($tags && !array_intersect($tags, _telrhin_bluesky_record_tags($record))) {
+    if ($tags && !array_intersect($tags, array_map('drupal_strtolower', _telrhin_bluesky_record_tags($record)))) {
       continue;
     }
     $created = isset($record['createdAt']) ? strtotime($record['createdAt']) : FALSE;
 
+    $facets = $record['facets'] ?? array();
+    $post_tags = _telrhin_bluesky_record_tags($record);
     $post = array(
       // at://<did>/app.bsky.feed.post/<key>. The DID keeps working if the
       // handle changes.
       'url' => 'https://bsky.app/profile/' . $item['post']['author']['did'] . '/post/' . basename($item['post']['uri']),
-      'text' => $record['text'] ?? '',
-      'facets' => $record['facets'] ?? array(),
+      'text' => _telrhin_bluesky_trim_links($record['text'] ?? '', $facets),
       'created' => $created ? $created : REQUEST_TIME,
+      'replies' => (int) ($item['post']['replyCount'] ?? 0),
+      'tag' => $post_tags ? reset($post_tags) : '',
+      'link' => _telrhin_bluesky_first_link($record['text'] ?? '', $facets),
       'image' => NULL,
-      'card' => NULL,
     );
 
     $embed = $item['post']['embed'] ?? array();
@@ -314,21 +321,23 @@ function _telrhin_bluesky_parse_feed(array $feed, array $tags = array()) {
       $post['image'] = array(
         'src' => $embed['images'][0]['thumb'],
         'alt' => $embed['images'][0]['alt'] ?? '',
-        'more' => count($embed['images']) - 1,
       );
     }
     elseif (isset($embed['external']['uri'])) {
-      $post['card'] = array(
+      $post['link'] = array(
         'url' => $embed['external']['uri'],
         'title' => !empty($embed['external']['title']) ? $embed['external']['title'] : $embed['external']['uri'],
       );
+      if (!empty($embed['external']['thumb'])) {
+        // Decorative: the link's title already describes the page.
+        $post['image'] = array('src' => $embed['external']['thumb'], 'alt' => '');
+      }
     }
     elseif (isset($embed['thumbnail'])) {
-      // Video: show its still image, linked to the post.
+      // Video: show its still image.
       $post['image'] = array(
         'src' => $embed['thumbnail'],
         'alt' => !empty($embed['alt']) ? $embed['alt'] : t('Video'),
-        'more' => 0,
       );
     }
 
@@ -341,11 +350,10 @@ function _telrhin_bluesky_parse_feed(array $feed, array $tags = array()) {
 }
 
 /**
- * Returns a post's hashtags, lowercase and without the "#".
+ * Returns a post's hashtags as written, without the "#".
  */
 function _telrhin_bluesky_record_tags(array $record) {
-  // Tags attached to the post without appearing in its text.
-  $tags = $record['tags'] ?? array();
+  $tags = array();
   // Hashtags in the text.
   foreach ($record['facets'] ?? array() as $facet) {
     foreach ($facet['features'] ?? array() as $feature) {
@@ -354,7 +362,62 @@ function _telrhin_bluesky_record_tags(array $record) {
       }
     }
   }
-  return array_map('drupal_strtolower', $tags);
+  // Tags attached to the post without appearing in its text.
+  return array_merge($tags, $record['tags'] ?? array());
+}
+
+/**
+ * Returns the web links marked in a post's text.
+ *
+ * Bluesky marks them as "facets" with UTF-8 byte offsets, which match PHP's
+ * byte-based substr() and strlen().
+ *
+ * @return array
+ *   Start offset => array('end' => int, 'url' => string), in text order.
+ */
+function _telrhin_bluesky_text_links($text, array $facets) {
+  $links = array();
+  foreach ($facets as $facet) {
+    if (!isset($facet['index']['byteStart'], $facet['index']['byteEnd'], $facet['features'][0]['uri'])) {
+      continue;
+    }
+    $start = (int) $facet['index']['byteStart'];
+    $end = (int) $facet['index']['byteEnd'];
+    // Ignore offsets that are out of range or split a character.
+    if ($start >= 0 && $end > $start && $end <= strlen($text) && drupal_validate_utf8(substr($text, 0, $start)) && drupal_validate_utf8(substr($text, $start, $end - $start))) {
+      $links[$start] = array('end' => $end, 'url' => $facet['features'][0]['uri']);
+    }
+  }
+  ksort($links);
+  return $links;
+}
+
+/**
+ * Removes web addresses from the end of a post's text.
+ *
+ * They're shown as a separate link instead. Addresses in mid-sentence stay.
+ */
+function _telrhin_bluesky_trim_links($text, array $facets) {
+  $trimmed = $text;
+  foreach (array_reverse(_telrhin_bluesky_text_links($text, $facets), TRUE) as $start => $link) {
+    if (trim(substr($trimmed, $link['end'])) !== '') {
+      break;
+    }
+    $trimmed = substr($trimmed, 0, $start);
+  }
+  $trimmed = trim($trimmed);
+  // A post that is only an address keeps it, so there's something to show.
+  return $trimmed !== '' ? $trimmed : trim($text);
+}
+
+/**
+ * Returns the first web link in a post's text, or NULL.
+ */
+function _telrhin_bluesky_first_link($text, array $facets) {
+  foreach (_telrhin_bluesky_text_links($text, $facets) as $start => $link) {
+    return array('url' => $link['url'], 'title' => substr($text, $start, $link['end'] - $start));
+  }
+  return NULL;
 }
 
 /**
@@ -363,87 +426,33 @@ function _telrhin_bluesky_record_tags(array $record) {
  * Escapes everything here, so the template only prints.
  */
 function template_preprocess_telrhin_bluesky_post(&$variables) {
-  $post = $variables['post'];
-  $variables['text'] = _telrhin_bluesky_render_text($post['text'], $post['facets']);
+  // Posts stored by an earlier version of the module lack some of these.
+  $post = $variables['post'] + array(
+    'tag' => '',
+    'link' => NULL,
+    'replies' => 0,
+    'image' => NULL,
+  );
+
+  $variables['headline'] = _telrhin_bluesky_link($post['text'] !== '' ? $post['text'] : t('View this post on Bluesky'), $post['url']);
+  $variables['tag'] = $post['tag'] !== '' ? _telrhin_bluesky_link('#' . $post['tag'], 'https://bsky.app/hashtag/' . rawurlencode($post['tag'])) : '';
+  $variables['replies'] = (int) $post['replies'];
+  // An absolute date: "2 hours ago" would go stale in the page cache.
+  $variables['date'] = format_date($post['created'], 'custom', 'F j, Y');
+
+  $variables['link'] = '';
+  if ($post['link'] && _telrhin_bluesky_is_web_url($post['link']['url'])) {
+    $variables['link'] = _telrhin_bluesky_link($post['link']['title'], $post['link']['url']);
+  }
 
   $variables['image'] = '';
   if ($variables['show_images'] && $post['image'] && _telrhin_bluesky_is_web_url($post['image']['src'])) {
-    // The image is a link, so it needs a text alternative even if the post's
-    // author didn't write one.
-    $alt = trim($post['image']['alt']);
-    $image = theme('image', array(
+    $variables['image'] = theme('image', array(
       'path' => $post['image']['src'],
-      'alt' => $alt !== '' ? $alt : t('Image from this Bluesky post'),
-      'attributes' => array('loading' => 'lazy'),
-    ));
-    if ($post['image']['more'] > 0) {
-      $image .= '<small>' . format_plural($post['image']['more'], '+ 1 more image', '+ @count more images') . '</small>';
-    }
-    $variables['image'] = l($image, $post['url'], array(
-      'html' => TRUE,
-      'attributes' => array('class' => array('telrhin-bluesky-image')),
+      'alt' => trim($post['image']['alt']),
+      'attributes' => array('class' => array('telrhin-bluesky-thumb'), 'loading' => 'lazy'),
     ));
   }
-
-  $variables['card'] = '';
-  if ($post['card'] && _telrhin_bluesky_is_web_url($post['card']['url'])) {
-    $variables['card'] = _telrhin_bluesky_link($post['card']['title'], $post['card']['url']);
-  }
-
-  // An absolute date: "2 hours ago" would go stale in the page cache.
-  $variables['date'] = l(format_date($post['created'], 'custom', 'F j, Y'), $post['url'], array(
-    'attributes' => array('title' => t('View this post on Bluesky')),
-  ));
-}
-
-/**
- * Converts post text to HTML, linking its URLs, hashtags and mentions.
- *
- * Bluesky marks these as "facets" with UTF-8 byte offsets, which match PHP's
- * byte-based substr() and strlen().
- */
-function _telrhin_bluesky_render_text($text, array $facets) {
-  $links = array();
-  foreach ($facets as $facet) {
-    if (!isset($facet['index']['byteStart'], $facet['index']['byteEnd'], $facet['features'][0]['$type'])) {
-      continue;
-    }
-    $feature = $facet['features'][0];
-    $url = NULL;
-    if ($feature['$type'] === 'app.bsky.richtext.facet#link' && isset($feature['uri'])) {
-      $url = $feature['uri'];
-    }
-    elseif ($feature['$type'] === 'app.bsky.richtext.facet#tag' && isset($feature['tag'])) {
-      $url = 'https://bsky.app/hashtag/' . rawurlencode($feature['tag']);
-    }
-    elseif ($feature['$type'] === 'app.bsky.richtext.facet#mention' && isset($feature['did'])) {
-      $url = 'https://bsky.app/profile/' . $feature['did'];
-    }
-    if ($url !== NULL && _telrhin_bluesky_is_web_url($url)) {
-      $links[(int) $facet['index']['byteStart']] = array((int) $facet['index']['byteEnd'], $url);
-    }
-  }
-  ksort($links);
-
-  $output = '';
-  $position = 0;
-  foreach ($links as $start => $link) {
-    [$end, $url] = $link;
-    // Skip offsets that overlap, are out of range, or split a character
-    // (check_plain() returns '' for invalid UTF-8, which would lose text).
-    if ($start < $position || $end <= $start || $end > strlen($text)) {
-      continue;
-    }
-    $before = substr($text, $position, $start - $position);
-    $label = substr($text, $start, $end - $start);
-    if (!drupal_validate_utf8($before) || !drupal_validate_utf8($label)) {
-      continue;
-    }
-    $output .= check_plain($before) . _telrhin_bluesky_link($label, $url);
-    $position = $end;
-  }
-  $output .= check_plain((string) substr($text, $position));
-  return nl2br($output);
 }
 
 /**

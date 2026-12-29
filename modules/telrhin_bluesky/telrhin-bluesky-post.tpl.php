@@ -4,24 +4,38 @@
  * @file
  * Default template for one post in the "Bluesky: recent posts" block.
  *
- * To override it, copy this file to the theme and clear the cache.
+ * To override it, copy this file to the theme and clear the cache. The numbers
+ * beside the posts are added in telrhin_bluesky.css.
  *
  * Available variables (all ready to print):
- * - $text: The post's text as HTML, with links. May be empty.
- * - $image: The post's first image, linked to the post. May be empty.
- * - $card: A link to the web page the post shares. May be empty.
- * - $date: The post's date, linked to the post.
+ * - $tag: The post's first hashtag, linked. May be empty.
+ * - $headline: The post's text, linked to the post on Bluesky.
+ * - $link: A link to the web page the post shares. May be empty.
+ * - $date: The post's date.
+ * - $replies: The number of replies; 0 if there are none.
+ * - $image: A thumbnail. May be empty.
  *
  * @see template_preprocess_telrhin_bluesky_post()
  */
 ?>
-<div class="telrhin-bluesky-post">
-  <?php if ($text): ?>
-    <div class="telrhin-bluesky-text"><?php print $text; ?></div>
-  <?php endif; ?>
+<li class="telrhin-bluesky-post">
+  <div class="telrhin-bluesky-body">
+    <?php if ($tag): ?>
+      <div class="telrhin-bluesky-tag"><?php print $tag; ?></div>
+    <?php endif; ?>
+    <div class="telrhin-bluesky-headline"><?php print $headline; ?></div>
+    <?php if ($link): ?>
+      <div class="telrhin-bluesky-link"><?php print $link; ?></div>
+    <?php endif; ?>
+    <div class="telrhin-bluesky-meta">
+      <?php print $date; ?>
+      <?php if ($replies): ?>
+        <span aria-hidden="true">&middot;</span>
+        <svg class="telrhin-bluesky-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 0 0-5.2 9L2 14l3-.8A6 6 0 1 0 8 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <span aria-hidden="true"><?php print $replies; ?></span>
+        <span class="element-invisible"><?php print format_plural($replies, '1 reply', '@count replies'); ?></span>
+      <?php endif; ?>
+    </div>
+  </div>
   <?php print $image; ?>
-  <?php if ($card): ?>
-    <div class="telrhin-bluesky-card"><?php print $card; ?></div>
-  <?php endif; ?>
-  <div class="telrhin-bluesky-date"><?php print $date; ?></div>
-</div>
+</li>
