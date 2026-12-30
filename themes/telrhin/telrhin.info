@@ -33,3 +33,4 @@ stylesheets[all][] = css/style.css
 ;;;;;;;;;;;;;;;;;;;;;
 
 scripts[] = js/color-mode.js
+scripts[] = js/click-to-load.js
