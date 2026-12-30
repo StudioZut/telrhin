@@ -101,7 +101,9 @@ function telrhin_functions_image_default_styles() {
  * Used for og:image and for the RSS feed thumbnail, so both always agree.
  * Order: the post's own og:image Metatag override, its Rep Image URL field,
  * its uploaded Main Image (field_rep_image, through the share_1200 style), then
- * the site logo (the telrhin_og_fallback_image variable).
+ * the site logo (the telrhin_og_fallback_image variable). For the first two,
+ * the alt text is the post's og:image:alt Metatag override, else the Main
+ * Image's.
  */
 function telrhin_functions_share_image($node) {
   $nid = isset($node->nid) ? $node->nid : 0;
@@ -113,17 +115,23 @@ function telrhin_functions_share_image($node) {
   // Only read fields from a real node: field_get_items() throws on an object
   // without a bundle (the empty object passed for non-node pages).
   $is_node = !empty($node->nid) && !empty($node->type);
+  $alt = '';
+  if ($is_node && ($items = field_get_items('node', $node, 'field_rep_image')) && isset($items[0]['alt'])) {
+    $alt = $items[0]['alt'];
+  }
   if ($is_node && !empty($node->metatags)) {
     foreach ($node->metatags as $tags) {
+      if (!empty($tags['og:image:alt']['value']) && strpos($tags['og:image:alt']['value'], '[') === FALSE) {
+        $alt = $tags['og:image:alt']['value'];
+      }
       if (!empty($tags['og:image']['value']) && strpos($tags['og:image']['value'], '[') === FALSE) {
-        $alt = !empty($tags['og:image:alt']['value']) ? $tags['og:image:alt']['value'] : '';
         $image = array('url' => $tags['og:image']['value'], 'alt' => $alt);
         break;
       }
     }
   }
   if (!$image && $is_node && ($items = field_get_items('node', $node, 'field_rep_image_url')) && trim($items[0]['value']) !== '') {
-    $image = array('url' => trim($items[0]['value']), 'alt' => '');
+    $image = array('url' => trim($items[0]['value']), 'alt' => $alt);
   }
   if (!$image && $is_node && ($items = field_get_items('node', $node, 'field_rep_image')) && !empty($items[0]['uri'])) {
     $url = image_style_load('share_1200') ? image_style_url('share_1200', $items[0]['uri']) : file_create_url($items[0]['uri']);
@@ -197,10 +205,12 @@ function telrhin_functions_metatag_info_alter(&$info) {
  * whose og:image comes out empty use telrhin_functions_share_image(): for blog
  * posts (siteblog) their uploaded Main Image, else the site logo; for any other
  * page (homepage, other content types, taxonomy pages such as /blog), the
- * site logo.
+ * site logo. A blog post whose og:image is already set only gets the missing
+ * og:image:alt.
  */
 function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance, array $options) {
-  if (!empty($output['og:image'])) {
+  $has_image = !empty($output['og:image']);
+  if ($has_image && ($instance !== 'node:siteblog' || !empty($output['og:image:alt']))) {
     return;
   }
   $node = new stdClass();
@@ -211,6 +221,9 @@ function telrhin_functions_metatag_metatags_view_alter(array &$output, $instance
     elseif (isset($options['token data']['node'])) {
       $node = $options['token data']['node'];
     }
+  }
+  if ($has_image && empty($node->nid)) {
+    return;
   }
   $image = telrhin_functions_share_image($node);
   $tags = array('og:image' => $image['url']);
