@@ -169,6 +169,13 @@ footer { margin-top: 1em; }
   }
 }
 
+/* Not enough room for the logo, site name and hamburger button on one line:
+   put the name and button together below the logo. (They need about 685px;
+   the rest is a margin for wider fonts.) */
+@media (max-width: 719px) {
+  #navbar .navbar-brand { clear: left; }
+}
+
 /* Site name to the right of the logo, with the menu below it, level with the
    "Telrhin" lettering in the logo. A menu too wide for that space wraps below
    the logo. The sizes here match the logo: 278px wide, plus margins. */
