@@ -86,6 +86,12 @@ td, th { padding: .5em; }
   height: auto;
   margin: 0 auto;
 }
+/* its optional caption: small and italic, like .captions1 in body text */
+.main-image-caption {
+  margin: 5px 0 0;
+  font-size: 11px;
+  font-style: italic;
+}
 
 /* style the 'latest blog post' featured on the home page */
 #block-views-latest-post-block .view-latest-post {
