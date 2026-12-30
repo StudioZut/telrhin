@@ -2,13 +2,14 @@
 
 > Telrhin is an original sword-and-sorcery tabletop RPG campaign setting active since 1981. It features a late-medieval, magic-and-dragons fantasy world built on a dark cosmology: two entwined creator gods, a dying "Great Dream" drifting toward an apocalyptic "Edge of Waking," and divine entities that secretly feed on mortal death to survive. This site serves as the personal repository for the setting and its active campaigns.
 
-The site documents over 40 years of home-grown campaign material (the city-state of Larakan, the Boradun burrowdelfs, the fallen Destinite Empire), custom rule adaptations (Stabmaster, Fat Dragon, "Stabdragon," and Dragonbane variants), and active campaigns (Endorian Bay in Dragonbane, Hill East in D&D 5E). Deep reference material - including the full Field Guide, the complete Encyclopaedia Telrhinica database, full campaign logs, and navigation menus - is gated to authenticated players. The public blog contains lore excerpts, design essays, and campaign histories. Author: Christian Aldridge.
+The site documents over 40 years of home-grown campaign material (the city-state of Larakan, the Boradun burrowdelfs, the fallen Destinite Empire), custom rule adaptations (Stabmaster, Fat Dragon, "Stabdragon," and Dragonbane variants), and active campaigns (Endorian Bay in Dragonbane, Hill East in D&D 5E). Deep reference material - including the full Field Guide, the complete Encyclopaedia Telrhinica database, full campaign logs, and navigation menus - is gated to authenticated players. The public blog contains lore excerpts, design essays, and campaign histories. The site carries no ads or tracking; see the Privacy Policy. Author: Christian Aldridge.
 
 ## Start Here
 
 - [Homepage](https://telrhin.com/): Setting overview detailing cosmology, active campaigns, house rules, and site architecture.
 - [About](https://telrhin.com/about): Background on the project, author, and contributors; distinctions between public pages and gated player content.
 - [Blog Index](https://telrhin.com/blog): Comprehensive archive of public lore, worldbuilding essays, and campaign logs.
+- [Privacy Policy](https://telrhin.com/about#privacy): What the site collects and why: no ads or Google Analytics, nothing sold or shared; Cloudflare Web Analytics visitor counts, Cloudflare security checks and standard logs (server logs deleted after 14 days), a stored Light/Dark mode choice, player-only accounts with no public sign-up, and SoundCloud players that load only on click.
 
 ## World & Cosmology
 
