@@ -167,7 +167,20 @@ footer { margin-top: 1em; }
     right: 15px;
     margin: 0;
   }
-  /* start the site name and menu below the buttons, so they never overlap */
+}
+
+/* no room beside the buttons: start the site name below them */
+@media (min-width: 768px) and (max-width: 991px) {
   #navbar .navbar-brand { margin-top: 40px; }
-  #navbar .navbar-collapse { padding-top: 40px; }
+}
+
+/* site name at the top; an invisible box, as tall as the logo, keeps the menu
+   away from the buttons: it fits on the name's line or wraps below the logo */
+@media (min-width: 992px) {
+  #navbar .navbar-collapse:before {
+    content: "";
+    float: right;
+    width: 150px;
+    height: 160px;
+  }
 }
