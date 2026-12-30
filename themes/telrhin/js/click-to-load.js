@@ -5,9 +5,9 @@
  * so SoundCloud (and its cookies) never loads unless the visitor asks for it.
  *
  * Markup, in page or block bodies:
- *   <div class="click-to-load"><a class="btn btn-default click-to-load-button"
+ *   <div class="click-to-load"><a class="btn btn-primary click-to-load-button"
  *     href="https://w.soundcloud.com/player/?url=..." data-embed-height="166"
- *     target="_blank" rel="noopener">Play on SoundCloud</a> ...</div>
+ *     target="_blank" rel="noopener">&#9654; Play (load the widget)</a> ...</div>
  *
  * Without JavaScript the link opens the player in a new tab.
  */
