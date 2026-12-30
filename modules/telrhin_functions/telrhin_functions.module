@@ -145,8 +145,9 @@ function telrhin_functions_share_image($node) {
  * Implements hook_field_attach_view_alter().
  *
  * Blog post Main Image: shows full width (css/style.css in the theme) unless
- * the post's "Alternate main image width (%)" field is set. This runs for the
- * post, listings and the latest_post View alike.
+ * the post's "Alternate main image width (%)" field is set. Its "Main image
+ * caption" goes below it. This runs for the post, listings and the latest_post
+ * View alike.
  */
 function telrhin_functions_field_attach_view_alter(&$output, $context) {
   if ($context['entity_type'] !== 'node' || empty($output['field_rep_image'])) {
@@ -154,12 +155,19 @@ function telrhin_functions_field_attach_view_alter(&$output, $context) {
   }
   $node = $context['entity'];
   $width = isset($node->field_main_image_width['und'][0]['value']) ? (int) $node->field_main_image_width['und'][0]['value'] : 0;
-  if ($width < 1 || $width > 99) {
-    return;
-  }
+  $narrow = $width >= 1 && $width <= 99;
+  $caption = isset($node->field_main_image_caption['und'][0]['value']) ? trim($node->field_main_image_caption['und'][0]['value']) : '';
   foreach (element_children($output['field_rep_image']) as $delta) {
-    if (isset($output['field_rep_image'][$delta]['#item'])) {
+    if (!isset($output['field_rep_image'][$delta]['#item'])) {
+      continue;
+    }
+    if ($narrow) {
       $output['field_rep_image'][$delta]['#item']['attributes']['style'] = 'width: ' . $width . '%;';
+    }
+    if ($caption !== '') {
+      // Center the caption under a narrower, centered image.
+      $class = 'main-image-caption' . ($narrow ? ' text-center' : '');
+      $output['field_rep_image'][$delta]['#suffix'] = '<div class="' . $class . '">' . check_plain($caption) . '</div>';
     }
   }
 }
