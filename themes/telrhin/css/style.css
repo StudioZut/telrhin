@@ -169,18 +169,26 @@ footer { margin-top: 1em; }
   }
 }
 
-/* no room beside the buttons: start the site name below them */
-@media (min-width: 768px) and (max-width: 991px) {
-  #navbar .navbar-brand { margin-top: 40px; }
-}
-
-/* site name at the top; an invisible box, as tall as the logo, keeps the menu
-   away from the buttons: it fits on the name's line or wraps below the logo */
-@media (min-width: 992px) {
+/* Site name to the right of the logo, with the menu below it, level with the
+   "Telrhin" lettering in the logo. A menu too wide for that space wraps below
+   the logo. The sizes here match the logo: 278px wide, plus margins. */
+@media (min-width: 768px) {
+  /* out of the flow, so the menu can use the space under it */
+  #navbar .navbar-brand {
+    position: absolute;
+    top: 40px;
+    left: 308px;
+  }
+  /* invisible box that fills the space above the menu */
   #navbar .navbar-collapse:before {
     content: "";
     float: right;
-    width: 150px;
-    height: 160px;
+    width: calc(100% - 340px);
+    height: 97px;
   }
+}
+
+/* room for the site name beside the color mode buttons */
+@media (min-width: 992px) {
+  #navbar .navbar-brand { top: 0; }
 }
