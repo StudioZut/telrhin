@@ -1,6 +1,6 @@
 /**
  * @file
- * The Auto / Light / Dark buttons in the menu bar.
+ * The Auto / Light / Dark buttons in the header (hamburger menu on phones).
  *
  * The mode itself is applied by the script in html.tpl.php, which has to run
  * before the page is drawn. Without JavaScript the buttons stay hidden and the

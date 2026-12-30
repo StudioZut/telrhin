@@ -111,7 +111,7 @@
             <?php print render($page['navigation']); ?>
           <?php endif; ?>
         </nav>
-        <div class="color-mode btn-group btn-group-sm navbar-right" role="group" aria-label="<?php print t('Color theme'); ?>" hidden>
+        <div class="color-mode btn-group btn-group-sm" role="group" aria-label="<?php print t('Color theme'); ?>" hidden>
           <button type="button" class="btn btn-default" data-color-mode="auto" title="<?php print t("Follow this device's setting"); ?>"><?php print t('Auto'); ?></button>
           <button type="button" class="btn btn-default" data-color-mode="light"><?php print t('Light'); ?></button>
           <button type="button" class="btn btn-default" data-color-mode="dark"><?php print t('Dark'); ?></button>
