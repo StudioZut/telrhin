@@ -107,8 +107,6 @@
   <!--[if lt IE 9]>
     <script src="https://cdn.jsdelivr.net/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
   <![endif]-->
-  <!-- Osano test -->
-  <!-- <script src="https://cmp.osano.com/AzyfddTRtqi1560Dk/c7edc727-6987-4bd2-8e0b-5b244847fa1a/osano.js?variant=five"></script> -->
   <?php print $scripts; ?>
 </head>
 <body<?php print $body_attributes; ?>>
