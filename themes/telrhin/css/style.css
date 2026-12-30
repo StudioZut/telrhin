@@ -153,7 +153,21 @@ footer { margin-top: 1em; }
 /* logo for dark mode; css/dark.css swaps the two */
 .logo .logo-dark { display: none; }
 
-/* Auto / Light / Dark buttons in the menu bar (js/color-mode.js shows them) */
+/* Auto / Light / Dark buttons (js/color-mode.js shows them): in the hamburger
+   menu on narrow screens, at the top right of the header on wider ones */
 .color-mode { margin: 10px 0; }
 .color-mode[hidden] { display: none; }
 .color-mode .btn { margin: 0 0 0 -1px; }
+
+/* 768px is where Bootstrap replaces the hamburger with the full menu */
+@media (min-width: 768px) {
+  .color-mode {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    margin: 0;
+  }
+  /* start the site name and menu below the buttons, so they never overlap */
+  #navbar .navbar-brand { margin-top: 40px; }
+  #navbar .navbar-collapse { padding-top: 40px; }
+}
