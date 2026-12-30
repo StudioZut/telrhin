@@ -100,8 +100,8 @@ function telrhin_functions_image_default_styles() {
  *
  * Used for og:image and for the RSS feed thumbnail, so both always agree.
  * Order: the post's own og:image Metatag override, its Rep Image URL field,
- * its uploaded Rep Image (through the share_1200 style), then the site logo
- * (the telrhin_og_fallback_image variable).
+ * its uploaded Main Image (field_rep_image, through the share_1200 style), then
+ * the site logo (the telrhin_og_fallback_image variable).
  */
 function telrhin_functions_share_image($node) {
   $nid = isset($node->nid) ? $node->nid : 0;
@@ -142,11 +142,34 @@ function telrhin_functions_share_image($node) {
 }
 
 /**
+ * Implements hook_field_attach_view_alter().
+ *
+ * Blog post Main Image: shows full width (css/style.css in the theme) unless
+ * the post's "Alternate main image width (%)" field is set. This runs for the
+ * post, listings and the latest_post View alike.
+ */
+function telrhin_functions_field_attach_view_alter(&$output, $context) {
+  if ($context['entity_type'] !== 'node' || empty($output['field_rep_image'])) {
+    return;
+  }
+  $node = $context['entity'];
+  $width = isset($node->field_main_image_width['und'][0]['value']) ? (int) $node->field_main_image_width['und'][0]['value'] : 0;
+  if ($width < 1 || $width > 99) {
+    return;
+  }
+  foreach (element_children($output['field_rep_image']) as $delta) {
+    if (isset($output['field_rep_image'][$delta]['#item'])) {
+      $output['field_rep_image'][$delta]['#item']['attributes']['style'] = 'width: ' . $width . '%;';
+    }
+  }
+}
+
+/**
  * Implements hook_metatag_metatags_view_alter().
  *
  * Every page gets an og:image, so shared links always show a picture. Pages
  * whose og:image comes out empty use telrhin_functions_share_image(): for blog
- * posts (siteblog) their uploaded Rep Image, else the site logo; for any other
+ * posts (siteblog) their uploaded Main Image, else the site logo; for any other
  * page (homepage, other content types, taxonomy pages such as /blog), the
  * site logo.
  */
