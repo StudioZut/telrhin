@@ -72,6 +72,21 @@ td, th { padding: .5em; }
   display: none;
 }
 
+/* blog post Main Image (field_rep_image): full width above the text, on the
+   post, in listings and in the home page's latest post box. A post's
+   "Alternate main image width (%)" sets an inline width, shown centered. */
+.field-name-field-rep-image,
+.views-field-field-rep-image {
+  margin-bottom: 1em;
+}
+.field-name-field-rep-image img,
+.views-field-field-rep-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
 /* style the 'latest blog post' featured on the home page */
 #block-views-latest-post-block .view-latest-post {
   padding: 1em;
