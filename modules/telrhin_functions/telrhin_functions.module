@@ -144,9 +144,9 @@ function telrhin_functions_share_image($node) {
 /**
  * Implements hook_field_attach_view_alter().
  *
- * Blog post Main Image: shows full width (css/style.css in the theme) unless
- * the post's "Alternate main image width (%)" field is set. Its "Main image
- * caption" goes below it. This runs for the post, listings and the latest_post
+ * Blog post Main Image: fills the column, up to its real size (css/style.css in
+ * the theme), unless the post's "Alternate main image width (%)" field is set;
+ * 100 always fills the column. Its "Main image caption" goes below it. This runs for the post, listings and the latest_post
  * View alike.
  */
 function telrhin_functions_field_attach_view_alter(&$output, $context) {
@@ -155,17 +155,22 @@ function telrhin_functions_field_attach_view_alter(&$output, $context) {
   }
   $node = $context['entity'];
   $width = isset($node->field_main_image_width['und'][0]['value']) ? (int) $node->field_main_image_width['und'][0]['value'] : 0;
-  $narrow = $width >= 1 && $width <= 99;
   $caption = isset($node->field_main_image_caption['und'][0]['value']) ? trim($node->field_main_image_caption['und'][0]['value']) : '';
   foreach (element_children($output['field_rep_image']) as $delta) {
     if (!isset($output['field_rep_image'][$delta]['#item'])) {
       continue;
     }
-    if ($narrow) {
+    $item = $output['field_rep_image'][$delta]['#item'];
+    if ($width >= 1 && $width <= 100) {
+      $narrow = $width < 100;
       $output['field_rep_image'][$delta]['#item']['attributes']['style'] = 'width: ' . $width . '%;';
     }
+    else {
+      // The post column is 750px wide at most.
+      $narrow = !empty($item['width']) && $item['width'] < 750;
+    }
     if ($caption !== '') {
-      // Center the caption under a narrower, centered image.
+      // Center the caption under an image narrower than the column.
       $class = 'main-image-caption' . ($narrow ? ' text-center' : '');
       $output['field_rep_image'][$delta]['#suffix'] = '<div class="' . $class . '">' . check_plain($caption) . '</div>';
     }
