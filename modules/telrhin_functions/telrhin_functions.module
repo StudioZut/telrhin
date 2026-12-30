@@ -173,6 +173,19 @@ function telrhin_functions_field_attach_view_alter(&$output, $context) {
 }
 
 /**
+ * Implements hook_metatag_info_alter().
+ *
+ * Metatag splits "multiple" tags at commas, so alt text such as "A stone, Co
+ * Cork, Ireland" came out as three og:image:alt tags. Pages here have one share
+ * image, so output its alt text as a single value.
+ */
+function telrhin_functions_metatag_info_alter(&$info) {
+  if (isset($info['tags']['og:image:alt'])) {
+    $info['tags']['og:image:alt']['multiple'] = FALSE;
+  }
+}
+
+/**
  * Implements hook_metatag_metatags_view_alter().
  *
  * Every page gets an og:image, so shared links always show a picture. Pages
